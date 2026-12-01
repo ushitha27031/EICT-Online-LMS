@@ -16,6 +16,9 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
 
 ---
 
+**5.3.0** (1 Dec 2026) — Virtual classroom sound: the lecture plays muted first, then the sound
+comes on after "Join lecture"; a gold "Tap for sound" button if the browser blocks it.
+
 **5.2.0** (27 Nov 2026) — Admin → Students: "Change class / medium" for each student
 (e.g. English medium → Sinhala medium). Payments, marks and number stay.
 

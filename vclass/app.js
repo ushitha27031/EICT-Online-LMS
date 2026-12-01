@@ -339,8 +339,48 @@ addEventListener('orientationchange', () => setTimeout(() => placeZoom(true), 30
 let zr = '', zt;
 /* YouTube live on the board: no Zoom keys needed. One player only, in the same place the Zoom picture would be. */
 let YT = '';
-const ytSrc = y => !y ? '' : y.v ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(y.v)}?autoplay=1&playsinline=1&rel=0&modestbranding=1`
-  : y.ch ? `https://www.youtube.com/embed/live_stream?channel=${encodeURIComponent(y.ch)}&autoplay=1&playsinline=1` : '';
+/* The player starts muted, so every browser lets it play straight away; the sound is switched on through
+   YouTube's own player commands (no need to touch the video, which sits inside the 3D board). */
+const YTB = () => (window.VC_CDN && window.VC_CDN.yt) || 'https://www.youtube-nocookie.com/embed/';
+const YTQ = () => `autoplay=1&mute=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`;
+const ytSrc = y => !y ? '' : y.v ? `${YTB()}${encodeURIComponent(y.v)}?${YTQ()}`
+  : y.ch ? `https://www.youtube.com/embed/live_stream?channel=${encodeURIComponent(y.ch)}&${YTQ()}` : '';
+let ytMuted = true, ytHeard = false, ytTry = 0;
+function ytPost(msg) { const f = $('#ytRoot iframe'); if (f && f.contentWindow) f.contentWindow.postMessage(JSON.stringify(msg), '*'); }
+const ytCmd = (func, args) => ytPost({ event: 'command', func, args: args || [] });
+function ytSoundOn() { ytCmd('unMute'); ytCmd('setVolume', [100]); ytCmd('playVideo'); }
+/* ask the player to tell us when it is muted or not, until it answers */
+function ytListen() {
+  clearTimeout(ytListen.t); if (!YT || ytHeard || ytTry++ > 20) return;
+  ytPost({ event: 'listening', id: 'vc', channel: 'widget' });
+  ytListen.t = setTimeout(ytListen, 700);
+}
+addEventListener('message', e => {
+  let ok = false;
+  try { const h = new URL(e.origin).hostname; ok = /(^|\.)youtube(-nocookie)?\.com$/.test(h) || e.origin === new URL(YTB(), location.href).origin; } catch (x) {}
+  if (!ok || typeof e.data !== 'string') return;
+  let d; try { d = JSON.parse(e.data); } catch (x) { return; }
+  if (!d || !YT) return;
+  if (d.event === 'onReady' || d.event === 'initialDelivery') { ytHeard = true; ytSoundOn(); }
+  const info = d.info || {};
+  if ('muted' in info) { ytHeard = true; ytMuted = !!info.muted; soundUi(); }
+});
+function soundUi() {
+  const b = $('#soundBtn'), z = zoomState() === 'joined';
+  b.hidden = !YT && !z;
+  if (YT) { b.querySelector('span').textContent = ytMuted ? 'Tap for sound' : 'Sound on'; b.classList.toggle('pulse', ytMuted); b.classList.toggle('on', !ytMuted); }
+  else if (z) { b.querySelector('span').textContent = 'Sound'; b.classList.remove('pulse', 'on'); }
+}
+function soundButton() {
+  if (YT) {
+    if (!ytMuted) { ytCmd('mute'); return; }
+    ytSoundOn();
+    setTimeout(() => { if (YT && ytMuted) toast('Still no sound? Press Focus, then tap the speaker on the video.'); }, 2500);
+    return;
+  }
+  /* Zoom: its own "Join Audio" button is on the Zoom bar — show the board flat so it can be pressed */
+  if (zoomState() === 'joined') { if (LAYOUT === 'room') setLayout('board'); toast('Tap "Join Audio" on the Zoom bar under the lecture.'); }
+}
 const ytMode = () => (ST.boardSrc || 'youtube') === 'youtube' && !!ST.yt;
 function showYT() {
   const src = ytSrc(ST.yt); if (!src) return;
@@ -348,12 +388,17 @@ function showYT() {
     const f = document.createElement('iframe');
     f.src = src; f.title = 'Live lecture'; f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen = true;
     f.referrerPolicy = 'strict-origin-when-cross-origin';
+    ytMuted = true; ytHeard = false; ytTry = 0;
+    /* the "Join lecture" tap is still fresh: try the sound at once, and again once the player is ready */
+    f.addEventListener('load', () => { ytListen(); ytSoundOn(); });
     $('#ytRoot').replaceChildren(f); YT = src;
   }
+  else ytSoundOn();
+  soundUi();
   $('#ytRoot').hidden = false; $('#zoomRoot').hidden = true;
   boardUi();
 }
-function stopYT() { if (!YT) return; YT = ''; $('#ytRoot').replaceChildren(); $('#ytRoot').hidden = true; $('#zoomRoot').hidden = false; boardUi(); }
+function stopYT() { if (!YT) return; YT = ''; $('#ytRoot').replaceChildren(); $('#ytRoot').hidden = true; $('#zoomRoot').hidden = false; soundUi(); boardUi(); }
 const boardOn = () => !!YT || zoomState() === 'joined' || zoomState() === 'joining';
 function boardUi() {
   const s = zoomState();
@@ -406,6 +451,7 @@ function placeZoom(force) {
   if (!YT) { clearTimeout(zt); zt = setTimeout(() => sizeZoom(f.w, f.h), 250); }
 }
 onZoom((s, why) => {
+  soundUi();
   $('#micBtn').hidden = s !== 'joined';
   $('#micBtn span').textContent = isMuted() ? 'Mic off' : 'Mic on';
   $('#micBtn').classList.toggle('on', !isMuted());
@@ -423,6 +469,7 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b || !inRoom) return;
   const a = b.dataset.act;
   if (a === 'join') joinLecture(b);
+  if (a === 'sound') soundButton();
   if (a === 'mic') { const m = await toggleMic(); if (m != null) toast(m ? 'Your mic is off.' : 'Your mic is on — sir can hear you.'); }
   if (a === 'full') fullscreen();
   if (a === 'tute') openTute(true);
