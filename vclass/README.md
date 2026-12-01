@@ -42,7 +42,8 @@ vclass/
   index.html            student app (sign in → lobby → classroom)
   app.js                student app logic: device detection, seats, chits, pens, attendance, Zoom placement
   scene.js              the 3D classroom, characters' movement, camera (laptops/desktops/tablets only)
-  avatars.js            the 12 characters: portraits (SVG) + matching 3D models + animation
+  avatars.js            the 12 ready-made characters + the look maker (clothes, hair, skin, face, glasses, height, build)
+  pc.js                 the computer-lab PC: HTML Studio, Python (Pyodide), Notepad, Calculator, Paint
   net.js                live classroom connection (Realtime Database)
   zoom.js               Zoom Meeting SDK embed (one client, 16:9, never stretched)
   tute.js               tute reader (cover → PDF pages, zoom, swipe)
@@ -117,14 +118,17 @@ The Logic Gate cover is already in the room. The PDF itself was not among the fi
    - **Announcement** shows on the board and to everyone.
    - **Ask everyone now** asks for "I'm here" taps.
    - **Chits** has the questions, with a sound and badge. Replies go only to that student.
-   - **Students & seats** shows the live list and seat map. You can free a seat, lower a hand, or remove a student.
+   - **Students & seats** shows the live list and seat map. You can free a seat, lower a hand, **Warn**, **Mute chat** (10 min), **Move to back**, or remove a student.
+   - **Chits** arrive sealed. Tap one to open it (the student sees "Sir opened it"), reply, mark it answered, or **Decline** with a reason.
+   - **Chat & discipline** shows the class chat (delete a message, mute a student, write as Sir) and the record of every warning, mute, move and removal — for this class and earlier ones.
+   - **Classroom layout → Computer lab** puts a PC on every desk. Students press **My PC** (phones too) for HTML Studio, Python, Notepad, Calculator and Paint. Their code stays on their own device. Switch back to **Lecture room** after the practical.
 4. Press **End class**. Everyone is sent out, chairs are freed, and lent pens go back to their owners. Attendance stays under **Attendance**, which can be downloaded as CSV.
 
 ## 5. Devices
 
 | Device | What they get |
 |---|---|
-| Phone (< 768 px, either orientation) | The board, full width. Seated automatically in the first free chair, front rows first. A dock with Lecture, Full screen, Tute, Ask sir, Pens, I'm here and Hand. **No 3D is downloaded.** Turning the phone sideways makes the board fill the screen. |
+| Phone (< 768 px, either orientation) | Starts on the board, full width. Seated automatically in the first free chair, front rows first. A short dock (Lecture, Ask sir, Chat, Hand, My PC in the lab) and **More** with big buttons for everything else, plus **Classroom** (a light 3D room) / **Focus**. No 3D is downloaded unless they pick Classroom. Turning the phone sideways makes the board fill the screen. |
 | Tablet | Starts on the board. **Classroom** switches on a lighter 3D room (no shadows, lower resolution). |
 | Laptop / desktop | The full 3D classroom. Walk with W A S D or click the floor. Click a chair to sit. Drag to look around. V switches between first and third person. **Focus** shows the board alone and pauses the 3D. |
 

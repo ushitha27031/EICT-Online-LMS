@@ -9,7 +9,7 @@
    Claude bumps V, DATE and NOTE with every update.
    ============================================================ */
 (function () {
-  var V = '5.3.0', DATE = '2026-12-01', NOTE = 'Virtual classroom: lecture sound. The YouTube player starts muted (so it always plays) and the sound comes on after Join lecture; if the browser blocks it, a gold \u201cTap for sound\u201d button brings it.';
+  var V = '5.4.0', DATE = '2026-12-01', NOTE = 'Virtual classroom: make your own look (clothes, hair, skin, face, glasses, height, build), class chat, paper-plane chits sir can open or decline, warn / mute / move to back with a record for sir, a computer lab with a PC on every desk (HTML, Python, Notepad, Calculator, Paint), and an easy More menu on phones.';
   window.EICT_VERSION = V;
   var me = document.currentScript && document.currentScript.src;
   var day = new Date(DATE + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
