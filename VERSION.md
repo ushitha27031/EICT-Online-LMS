@@ -16,6 +16,21 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
 
 ---
 
+**5.4.0** (1 Dec 2026) — Virtual classroom:
+- **Make your own look**: clothes (trousers, jeans, shorts, skirt, shirt, polo, hoodie, blouse, frock),
+  colours, hair style and colour, skin colour, face shape, glasses or not, height and build.
+- **Chits** fly to sir as a paper plane. Sir sees them sealed, opens them, answers or declines
+  (with a reason). Students see "Sir opened it" / "Answered" / "Sir set this aside".
+- **Class chat** for students, and sir's desk can read every class's chat later.
+- **Discipline**: Warn, Mute chat (10 min), Move to back, Remove — all kept in a record for sir.
+- **Computer lab**: sir switches the classroom to a lab; every desk gets a PC. "My PC" opens
+  HTML Studio (live output), Python (with input()), Notepad, Calculator and Paint — on phones too.
+- **Phones**: a "More" menu with big buttons, and Classroom (3D) / Focus can be switched on phones.
+- Realtime Database rules changed: publish `vclass/database.rules.json` again.
+
+**5.3.0** (1 Dec 2026) — Virtual classroom sound: the lecture plays muted first, then the sound
+comes on after "Join lecture"; a gold "Tap for sound" button if the browser blocks it.
+
 **5.2.0** (27 Nov 2026) — Admin → Students: "Change class / medium" for each student
 (e.g. English medium → Sinhala medium). Payments, marks and number stay.
 

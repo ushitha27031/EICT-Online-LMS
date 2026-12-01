@@ -91,7 +91,7 @@ class Net {
     this.uid = uid; this.me = profile; this.sess = sess || null;
     const R = this.R, pRef = this.ref('players/' + uid);
     await R.onDisconnect(pRef).remove();
-    const data = { n: profile.n, av: profile.av, dev: profile.dev, a: 'idle', t: this.TS,
+    const data = { n: profile.n, av: profile.av, ...(profile.lk ? { lk: profile.lk } : {}), dev: profile.dev, a: 'idle', t: this.TS,
                    x: +(profile.x || 0).toFixed(2), z: +(profile.z || 0).toFixed(2), ry: +(profile.ry || 0).toFixed(3) };
     await R.set(pRef, data);
     if (this.sess && !profile.teacher) {
@@ -190,4 +190,21 @@ class Net {
     await this.fx({ k: 'back', item: it.k, from: this.seat || '', to: ownerSeat || '' });
   }
   markHere(check) { return this.R.set(this.ref(`att/${this.sess || 'none'}/${this.uid}/${check}`), this.TS); }
+
+  /* class chat: the last 150 messages of this class, live */
+  /* the class chat of one class (session); returns a function that stops listening */
+  onChat(sess, cb, gone) {
+    const R = this.R, q = R.query(this.ref('chat/' + sess), R.limitToLast(150));
+    const a = R.onChildAdded(q, s => cb(s.key, s.val())), b = R.onChildRemoved(q, s => gone && gone(s.key));
+    this.offs.push(a, b);
+    return () => { a(); b(); };
+  }
+  say(sess, t) { return this.R.push(this.ref('chat/' + sess), { u: this.uid, n: this.me.n, t, at: this.TS }); }
+  /* sir moved me to another chair: keep the "free it if I vanish" safety net on the new one */
+  async adoptSeat(sid) {
+    const R = this.R;
+    try { if (this._discSeat) await R.onDisconnect(this._discSeat).cancel(); } catch (e) {}
+    this._discSeat = this.ref('seats/' + sid); this.seat = sid;
+    try { await R.onDisconnect(this._discSeat).remove(); } catch (e) {}
+  }
 }

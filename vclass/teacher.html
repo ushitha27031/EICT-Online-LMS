@@ -43,6 +43,14 @@ th{color:var(--dim);font-weight:600;font-size:12.5px;text-transform:uppercase;le
 .seatmap .board{grid-column:1/-1;text-align:center;background:#0a1630;border-radius:10px;padding:6px;color:var(--sky);font-family:var(--d)}
 .inbox .chit{display:grid;gap:6px;margin-bottom:10px}
 .inbox .chit.new{border-color:var(--gold)}
+.inbox .chit.rejected{border-color:#ff4a5e55;opacity:.8}
+.inbox .chit.sealed{display:flex;align-items:center;gap:14px;cursor:pointer;border-color:var(--gold);transition:transform .15s}
+.inbox .chit.sealed:hover{transform:translateY(-2px)}
+.env{position:relative;width:64px;height:44px;flex:none;background:#fff8e1;border-radius:6px;box-shadow:0 4px 12px rgba(0,0,0,.35);overflow:hidden}
+.env::before{content:"";position:absolute;left:0;right:0;top:0;height:0;border-left:32px solid transparent;border-right:32px solid transparent;border-top:24px solid #f1e2b3}
+.seal{position:absolute;left:50%;top:16px;transform:translateX(-50%);background:#c0392b;color:#fff;font:700 8px var(--d);padding:4px 5px;border-radius:50%;letter-spacing:.03em}
+.inbox .chit.unfold{animation:unfold .55s cubic-bezier(.2,.8,.2,1)}
+@keyframes unfold{0%{transform:perspective(600px) rotateX(-75deg) scaleY(.4);opacity:0;transform-origin:top}100%{transform:none;opacity:1}}
 .inbox .who{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--dim)}
 .inbox textarea{min-height:64px}
 .tute-row{display:flex;gap:10px;align-items:center;background:var(--sunk);border-radius:12px;padding:8px;margin-bottom:8px}
@@ -50,6 +58,12 @@ th{color:var(--dim);font-weight:600;font-size:12.5px;text-transform:uppercase;le
 .tute-row div{flex:1}
 .ok{color:var(--live)}.bad{color:#ff8a98}
 .mono{font-family:var(--m);font-size:13px}
+.dchat{max-height:420px;overflow:auto;display:flex;flex-direction:column;gap:6px}
+.dmsg{display:grid;grid-template-columns:1fr auto;gap:2px 8px;background:var(--panel-2);border-radius:10px;padding:7px 10px}
+.dmsg b{font-size:13px}.dmsg small{color:var(--dim)}.dmsg span{grid-column:1/-1;white-space:pre-wrap;word-break:break-word}
+.dmsg.sir{border:1px solid #f59e0b88}
+.dmsg .acts{display:flex;gap:4px}.dmsg .acts button{font-size:12px;padding:2px 8px;border-radius:8px;border:1px solid var(--wire-2)}
+.disc{border-left:3px solid var(--gold);padding:4px 10px;margin-bottom:6px}
 .conn{max-width:1200px;margin:12px auto 0;padding:12px 16px;border-radius:12px;background:#3a1420;border:1px solid #ff4a5e88;color:#ffd6dc;font-size:14.5px;line-height:1.5}
 .conn code{background:rgba(0,0,0,.3);padding:1px 5px;border-radius:5px}
 </style>
@@ -82,6 +96,7 @@ th{color:var(--dim);font-weight:600;font-size:12.5px;text-transform:uppercase;le
     <button role="tab" data-tab="class" aria-selected="true">Class</button>
     <button role="tab" data-tab="live">Students &amp; seats</button>
     <button role="tab" data-tab="chits">Chits<i class="badge" id="chitBadge" hidden></i></button>
+    <button role="tab" data-tab="chat">Chat &amp; discipline<i class="badge" id="chatBadge" hidden></i></button>
     <button role="tab" data-tab="att">Attendance</button>
     <button role="tab" data-tab="tutes">Lesson materials</button>
     <button role="tab" data-tab="zoom">Zoom</button>
@@ -118,6 +133,12 @@ th{color:var(--dim);font-weight:600;font-size:12.5px;text-transform:uppercase;le
           <p class="small" id="bSrcMsg"></p>
         </div>
         <div class="box">
+          <h3>Classroom layout</h3>
+          <div class="checks" role="radiogroup" aria-label="Classroom layout">
+            <label><input type="radio" name="cmode" value="lecture"> Lecture room</label>
+            <label><input type="radio" name="cmode" value="lab"> Computer lab (a PC on every desk)</label>
+          </div>
+          <p class="tiny muted">Computer lab: every student gets "My PC" with HTML Studio, Python, Notepad, Calculator and Paint — on phones too. Their work stays on their own device.</p>
           <h3>Announcement</h3>
           <label>Shown on the board and to everyone in class<textarea id="aText" maxlength="200" rows="3"></textarea></label>
           <div class="btns"><button class="btn primary" id="aSend">Send</button><button class="btn" id="aClear">Clear</button></div>
@@ -142,6 +163,18 @@ th{color:var(--dim);font-weight:600;font-size:12.5px;text-transform:uppercase;le
       <div class="row-end" style="margin:0 0 10px"><div class="seg sm"><button data-cf="open" aria-selected="true">Waiting</button><button data-cf="done" aria-selected="false">Answered</button><button data-cf="all" aria-selected="false">All</button></div>
         <button class="btn sm" id="notifyBtn">Turn on alerts</button></div>
       <div class="inbox" id="inbox"><p class="muted">No chits yet.</p></div>
+    </div>
+
+    <div class="pane" data-pane="chat" hidden>
+      <div class="row-end" style="margin:0 0 10px"><label style="margin:0;min-width:240px">Class<select id="chatSess"></select></label><span class="small muted" id="chatCount"></span></div>
+      <div class="grid2">
+        <div class="box"><h3>Class chat</h3>
+          <div id="chatAll" class="dchat"></div>
+          <div class="row-end" style="margin-top:8px;flex-wrap:nowrap"><input id="sirSay" maxlength="300" placeholder="Message the whole class as Sir"><button class="btn primary sm" id="sirSend">Send</button></div>
+          <p class="tiny muted">Delete a message with ✕. Mute stops a student chatting for 10 minutes.</p></div>
+        <div class="box"><h3>Discipline record</h3><div id="discList" class="small"><p class="muted">Nothing recorded.</p></div>
+          <p class="tiny muted">Every warning, mute, move and removal is kept here for each class.</p></div>
+      </div>
     </div>
 
     <div class="pane" data-pane="att" hidden>

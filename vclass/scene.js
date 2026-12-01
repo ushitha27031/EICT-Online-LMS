@@ -15,7 +15,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildCharacter, byId } from './avatars.js';
+import { buildCharacter, byId, fromLook, decodeLook } from './avatars.js';
 
 export { THREE };
 
@@ -356,6 +356,35 @@ export async function createClassroom(host, opt = {}) {
   SEATS.forEach((s, i) => tutes.setMatrixAt(i, M4(s.x + 0.24, 0.766, s.deskZ + 0.02, 0, (rnd() - 0.5) * 0.25, 0)));
   tutes.castShadow = hi; tutes.receiveShadow = true; tutes.name = 'tutes'; scene.add(tutes);
 
+  /* ---------- lab mode: a computer on every desk (built the first time sir switches to the lab) ---------- */
+  let lab = null, labOn = false, screens = null;
+  function buildLab() {
+    const g = new THREE.Group(); g.visible = false; scene.add(g);
+    const scrTex = canvasTex(512, 320, (c, w, h) => { const gr = c.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#0b1d3a'); gr.addColorStop(1, '#0ea5e9'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
+      const ic = ['#e44d26', '#3776ab', '#fdf6d8', '#334155', '#fde68a']; ic.forEach((col, i) => { c.fillStyle = col; c.fillRect(24, 22 + i * 52, 34, 34); });
+      c.fillStyle = 'rgba(255,255,255,.25)'; c.font = '700 64px "Chakra Petch", system-ui'; c.textAlign = 'right'; c.fillText('EICT', w - 24, h - 60);
+      c.fillStyle = 'rgba(15,23,42,.92)'; c.fillRect(0, h - 26, w, 26); c.fillStyle = '#fff'; c.font = '500 16px system-ui'; c.fillText('Lab', w - 12, h - 8); });
+    const parts = new Map(), add = (mat, gg, m) => { const x = gg.clone().applyMatrix4(m); (parts.get(mat) || parts.set(mat, []).get(mat)).push(x.index ? x.toNonIndexed() : x); };
+    const plastic = new THREE.MeshStandardMaterial({ color: '#1f2530', roughness: 0.45, metalness: 0.2 }), keysM = new THREE.MeshStandardMaterial({ color: '#2d3440', roughness: 0.6 });
+    const bezel = new RoundedBoxGeometry(0.52, 0.33, 0.03, 2, 0.012), neck = new THREE.BoxGeometry(0.04, 0.14, 0.03), foot = new RoundedBoxGeometry(0.18, 0.012, 0.12, 2, 0.005);
+    const kb = new RoundedBoxGeometry(0.36, 0.016, 0.12, 2, 0.006), mouse = new THREE.CapsuleGeometry(0.018, 0.03, 4, 8); mouse.rotateX(Math.PI / 2);
+    const scrG = new THREE.PlaneGeometry(0.48, 0.29);
+    screens = new THREE.InstancedMesh(scrG, new THREE.MeshBasicMaterial({ map: scrTex, toneMapped: false }), SEATS.length); screens.name = 'screens';
+    SEATS.forEach((s, i) => {
+      const y = 0.76, z = s.deskZ - 0.16;
+      add(plastic, bezel, M4(s.x, y + 0.24, z)); add(plastic, neck, M4(s.x, y + 0.07, z - 0.01)); add(plastic, foot, M4(s.x, y + 0.006, z - 0.01));
+      add(keysM, kb, M4(s.x + 0.03, y + 0.01, s.deskZ + 0.1, -0.06, 0, 0)); add(plastic, mouse, M4(s.x + 0.3, y + 0.012, s.deskZ + 0.1));
+      screens.setMatrixAt(i, M4(s.x, y + 0.24, z + 0.016));
+    });
+    for (const [mat, list] of parts) { const m = new THREE.Mesh(mergeGeometries(list), mat); m.castShadow = hi; m.receiveShadow = true; g.add(m); }
+    g.add(screens);
+    return g;
+  }
+  function setLab(on) {
+    labOn = !!on; if (labOn && !lab) lab = buildLab();
+    if (lab) lab.visible = labOn; tutes.visible = !labOn;
+  }
+
   /* ---------- sir's desk + laptop ---------- */
   const lapTex = canvasTex(512, 320, (c, w, h) => { const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#0a1630'); g.addColorStop(1, '#174a7c'); c.fillStyle = g; c.fillRect(0, 0, w, h); c.fillStyle = '#4fd1ff'; c.font = '700 54px "Chakra Petch", system-ui'; c.fillText('EICT', 40, 120); c.fillStyle = '#fff'; c.font = '500 26px "IBM Plex Sans", system-ui'; c.fillText('Logic Gates — slides', 40, 170); c.fillStyle = '#ff4a5e'; c.beginPath(); c.arc(52, 240, 10, 0, 7); c.fill(); c.fillStyle = '#fff'; c.fillText('Zoom · sharing screen', 72, 249); });
   const lapScreen = new THREE.MeshBasicMaterial({ map: lapTex, toneMapped: false });
@@ -494,12 +523,12 @@ export async function createClassroom(host, opt = {}) {
   }
   function addPerson(uid, p, mine) {
     if (people.has(uid)) return people.get(uid);
-    const a = byId(p.av), obj = buildCharacter(THREE, a);
+    const a = p.lk ? fromLook(decodeLook(p.lk) || {}, p.n) : byId(p.av), obj = buildCharacter(THREE, a);
     obj.position.set(p.x || DOOR.x, 0, p.z || DOOR.z); obj.rotation.y = p.ry != null ? p.ry : Math.PI;
     scene.add(obj);
     const label = makeLabel(p.n || 'Student', mine, p.av === 't1');
     obj.userData.head.add(label);
-    const P = { uid, obj, anim: obj.userData.anim, label, av: p.av, target: new THREE.Vector3(obj.position.x, 0, obj.position.z), ry: obj.rotation.y, seat: null, path: [], mine: !!mine, speed: 0, data: p };
+    const P = { uid, obj, anim: obj.userData.anim, label, av: p.av, lk: p.lk || '', target: new THREE.Vector3(obj.position.x, 0, obj.position.z), ry: obj.rotation.y, seat: null, path: [], mine: !!mine, speed: 0, data: p };
     people.set(uid, P);
     return P;
   }
@@ -518,7 +547,7 @@ export async function createClassroom(host, opt = {}) {
     if (!p) return;
     let P = people.get(uid);
     if (!P) P = addPerson(uid, p, false);
-    else if (P.av !== p.av) { removePerson(uid); P = addPerson(uid, p, false); }
+    else if (P.av !== p.av || P.lk !== (p.lk || '')) { removePerson(uid); P = addPerson(uid, p, false); }
     P.data = p; setName(P, p.n || 'Student'); setHand(P, !!p.hand);
     if (p.seat && p.a === 'sit') { if (P.seat !== p.seat || P.anim.mode !== 'sit') placeSeatedSoft(P, p.seat); }
     else {
@@ -646,9 +675,10 @@ export async function createClassroom(host, opt = {}) {
   const pick = (cx, cy) => {
     const r = el.getBoundingClientRect(); ndc.set((cx - r.left) / r.width * 2 - 1, -(cy - r.top) / r.height * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    const hit = ray.intersectObjects([tutes, ...furniture, floor], false)[0];
+    const hit = ray.intersectObjects([labOn ? screens : tutes, ...furniture, floor], false)[0];
     if (!hit) return null;
     if (hit.object === tutes) return { kind: 'tute', seat: SEATS[hit.instanceId].id };
+    if (hit.object === screens) return { kind: 'pc', seat: SEATS[hit.instanceId].id };
     if (hit.object !== floor) {
       const p = hit.point, s = SEATS.find(s => Math.abs(p.x - s.x) < 0.56 && p.z > s.deskZ - 0.32 && p.z < s.deskZ + 0.9);
       return s ? { kind: 'seat', seat: s.id } : null;
@@ -672,13 +702,14 @@ export async function createClassroom(host, opt = {}) {
     if (e.pointerType !== 'mouse') return;
     const h = pick(e.clientX, e.clientY);
     hoverSeat = h && h.kind === 'seat' ? h.seat : null;
-    el.style.cursor = h && (h.kind === 'tute' || h.kind === 'seat') ? 'pointer' : 'default';
+    el.style.cursor = h && (h.kind === 'tute' || h.kind === 'seat' || h.kind === 'pc') ? 'pointer' : 'default';
     refreshMarks();
   });
   el.addEventListener('pointerup', e => {
     const d = down; down = null; if (!d || d.moved) return;
     const h = pick(e.clientX, e.clientY); if (!h) return;
     if (h.kind === 'tute') opt.onTute && opt.onTute(h.seat);
+    else if (h.kind === 'pc') opt.onPC && opt.onPC(h.seat);
     else if (h.kind === 'seat') opt.onSeat && opt.onSeat(h.seat);
     else if (h.kind === 'floor' && me) { if (me.seat) opt.onStand && opt.onStand(); else walkTo([h.point.setY(0)]); }
   });
@@ -723,11 +754,22 @@ export async function createClassroom(host, opt = {}) {
   }
   function personAt(sid) { for (const P of people.values()) if (P.seat === sid) return P; return null; }
   /* a sealed chit goes forward desk by desk through the students in front, then onto sir's desk */
+  /* a folded paper plane: two wings and a keel */
+  const planeGeo = (() => { const g = new THREE.BufferGeometry();
+    const N = [0, 0.01, 0.1], L = [-0.075, 0.018, -0.06], R = [0.075, 0.018, -0.06], C = [0, 0.012, -0.06], K = [0, -0.02, -0.06];
+    g.setAttribute('position', new THREE.Float32BufferAttribute([...N, ...L, ...C, ...N, ...C, ...R, ...N, ...C, ...K], 3)); g.computeVertexNormals(); return g; })();
+  const planeMat = new THREE.MeshStandardMaterial({ color: '#fffdf2', roughness: 0.7, side: THREE.DoubleSide, emissive: '#fff4c2', emissiveIntensity: 0.25 });
+  const sparkG = new THREE.SphereGeometry(0.012, 6, 4), sparks = [];
   function playChit(path) {
     const pts = path.map(deskTop).filter(Boolean); if (!pts.length) return;
     pts.push(TEACHER_TRAY.clone());
-    const m = new THREE.Mesh(chitGeo, chitMat); m.castShadow = true; m.position.copy(pts[0]);
-    fly(m, pts, 0.55, () => setTimeout(() => scene.remove(m), 2500), path.map(personAt));
+    const m = new THREE.Mesh(planeGeo, planeMat); m.castShadow = true; m.position.copy(pts[0]); m.userData.plane = true;
+    /* a little lift-off, then hop over each student in front, then glide down onto sir's desk */
+    fly(m, pts, 0.7, () => { landed(m); setTimeout(() => scene.remove(m), 2500); }, path.map(personAt));
+  }
+  function landed(m) {          /* a soft golden pop on sir's desk */
+    for (let i = 0; i < 14; i++) { const s = new THREE.Mesh(sparkG, new THREE.MeshBasicMaterial({ color: '#ffd166', transparent: true, toneMapped: false }));
+      s.position.copy(m.position); const a = i / 14 * Math.PI * 2; s.userData.v = new THREE.Vector3(Math.cos(a) * 0.6, 0.8 + Math.random() * 0.5, Math.sin(a) * 0.6); s.userData.life = 0.9; scene.add(s); sparks.push(s); }
   }
   function playPass(fromSid, toSid, k) {
     const a = deskTop(fromSid), b = deskTop(toSid); if (!a || !b) return;
@@ -740,9 +782,20 @@ export async function createClassroom(host, opt = {}) {
       if (f.i === 0 && f.t < 0.05 && f.reachers[0]) f.reachers[0].anim.reach();
       if (f.t >= 1) { f.i++; f.t = 0; if (f.reachers[f.i]) f.reachers[f.i].anim.reach(); }
       if (f.i >= f.pts.length - 1) { f.obj.position.copy(f.pts[f.pts.length - 1]); flights.splice(i, 1); f.done && f.done(); continue; }
-      const a = f.pts[f.i], b = f.pts[f.i + 1], t = f.t;
-      f.obj.position.lerpVectors(a, b, t); f.obj.position.y += Math.sin(t * Math.PI) * (0.25 + a.distanceTo(b) * 0.08);
-      f.obj.rotation.y += dt * 6;
+      const a = f.pts[f.i], b = f.pts[f.i + 1], t = f.t, last = f.i === f.pts.length - 2;
+      const prev = f.obj.position.clone();
+      f.obj.position.lerpVectors(a, b, t); f.obj.position.y += Math.sin(t * Math.PI) * (last && f.obj.userData.plane ? 0.6 : 0.25 + a.distanceTo(b) * 0.08);
+      if (f.obj.userData.plane) {
+        /* point the nose where it is going, bank into the turns, leave a sparkle trail */
+        const d = f.obj.position.clone().sub(prev);
+        if (d.lengthSq() > 1e-8) { f.obj.rotation.y = Math.atan2(d.x, d.z); f.obj.rotation.x = -Math.atan2(d.y, Math.hypot(d.x, d.z)); f.obj.rotation.z = Math.sin(f.t * Math.PI * 2) * 0.35; }
+        if (Math.random() < 0.6) { const s = new THREE.Mesh(sparkG, new THREE.MeshBasicMaterial({ color: '#fff1b8', transparent: true, toneMapped: false })); s.position.copy(prev); s.userData.v = new THREE.Vector3(0, 0.05, 0); s.userData.life = 0.6; scene.add(s); sparks.push(s); }
+      } else f.obj.rotation.y += dt * 6;
+    }
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const s = sparks[i]; s.userData.life -= dt;
+      if (s.userData.life <= 0) { scene.remove(s); s.material.dispose(); sparks.splice(i, 1); continue; }
+      s.position.addScaledVector(s.userData.v, dt); s.userData.v.y -= dt * 1.5; s.material.opacity = Math.min(1, s.userData.life * 1.6);
     }
   }
 
@@ -838,7 +891,7 @@ export async function createClassroom(host, opt = {}) {
     screenOf(sid) { const s = seatById(sid); if (!s) return null; const v = new THREE.Vector3(s.x, 0.5, s.z).project(camera), r = el.getBoundingClientRect(); const x = (v.x + 1) / 2 * r.width + r.left, y = (1 - v.y) / 2 * r.height + r.top, h = v.z < 1 && pick(x, y); return { x, y, on: v.z < 1, clear: !!(h && h.seat === sid) }; },
     setMyHand(on) { if (me) setHand(me, on); },
     setOccupied(fn) { occupied = fn; refreshMarks(); },
-    setBoard, boardRect, boardQuad, setHole, playChit, playPass, setDeskItems, view,
+    setBoard, boardRect, boardQuad, setHole, setLab, get lab() { return labOn; }, playChit, playPass, setDeskItems, view,
     get viewMode() { return camMode; },
     pause() { running = false; renderer.setAnimationLoop(null); },
     resume() { if (!running) { running = true; clock.getDelta(); renderer.setAnimationLoop(loop); } },

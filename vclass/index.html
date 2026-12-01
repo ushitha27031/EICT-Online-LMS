@@ -60,6 +60,7 @@
     </div>
     <aside class="me card">
       <div class="stage"><canvas id="pv" aria-label="Your character" hidden></canvas><div id="pvImg" class="pv-img"></div></div>
+      <details class="custom" id="custom"><summary>🎨 Change my look — clothes, hair, skin, face, height…</summary><div id="cust"></div></details>
       <label class="name">Your name in class
         <input id="dname" maxlength="24" autocomplete="nickname" placeholder="e.g. Binara">
       </label>
@@ -119,15 +120,19 @@
 
   <nav class="dock" aria-label="Class tools">
     <button data-act="join" class="d-join"><svg viewBox="0 0 24 24"><path d="M3 6h12a2 2 0 0 1 2 2v2.5l4-3v9l-4-3V16a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/></svg><span>Lecture</span></button>
-    <button data-act="mic" id="micBtn" hidden><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1a7 7 0 0 0 6-6.9z"/></svg><span>Mic off</span></button>
-    <button data-act="full"><svg viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg><span>Full</span></button>
-    <button data-act="tute"><svg viewBox="0 0 24 24"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v16H6.5a.5.5 0 0 0 0 1H20v3H6.5A2.5 2.5 0 0 1 4 19.5z"/></svg><span>Tute</span></button>
+    <button data-act="sound" id="soundBtn" hidden><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg><span>Sound</span></button>
+    <button class="d-sec" data-act="mic" id="micBtn" hidden><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1a7 7 0 0 0 6-6.9z"/></svg><span>Mic off</span></button>
+    <button class="d-sec" data-act="full"><svg viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg><span>Full</span></button>
+    <button class="d-sec" data-act="tute"><svg viewBox="0 0 24 24"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v16H6.5a.5.5 0 0 0 0 1H20v3H6.5A2.5 2.5 0 0 1 4 19.5z"/></svg><span>Tute</span></button>
     <button data-act="ask"><svg viewBox="0 0 24 24"><path d="M4 3h16v13l-5 5H4zm11 13v3.2L18.2 16zM7 7v2h10V7zm0 4v2h7v-2z"/></svg><span>Ask sir</span><i class="badge" id="askBadge" hidden></i></button>
-    <button data-act="kit"><svg viewBox="0 0 24 24"><path d="M17.7 2.3l4 4L9 19l-5 1 1-5zM15.6 6.6l1.8 1.8"/></svg><span>Pens</span><i class="badge" id="kitBadge" hidden></i></button>
-    <button data-act="here" id="hereBtn"><svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg><span>I'm here</span></button>
+    <button data-act="chat"><svg viewBox="0 0 24 24"><path d="M4 4h16v12H8l-4 4zm4 5v2h8V9zm0-3v2h10V6z"/></svg><span>Chat</span><i class="badge" id="chatBadge" hidden></i></button>
+    <button class="d-sec" data-act="kit"><svg viewBox="0 0 24 24"><path d="M17.7 2.3l4 4L9 19l-5 1 1-5zM15.6 6.6l1.8 1.8"/></svg><span>Pens</span><i class="badge" id="kitBadge" hidden></i></button>
+    <button data-act="pc" id="pcBtn" hidden><svg viewBox="0 0 24 24"><path d="M3 4h18v12H3zm2 2v8h14V6zM8 20h8v-2H8z"/></svg><span>My PC</span></button>
+    <button class="d-sec" data-act="here" id="hereBtn"><svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg><span>I'm here</span></button>
     <button data-act="hand" id="handBtn"><svg viewBox="0 0 24 24"><path d="M12 2a1.5 1.5 0 0 1 1.5 1.5V11h.5V4.5a1.5 1.5 0 0 1 3 0V12h.5V7.5a1.5 1.5 0 0 1 3 0V15a7 7 0 0 1-7 7h-1a7 7 0 0 1-6.2-3.8L3.3 13a1.5 1.5 0 0 1 2.6-1.5L8 14V4.5a1.5 1.5 0 0 1 3 0V11h.5V3.5A1.5 1.5 0 0 1 12 2z"/></svg><span>Hand</span></button>
-    <button data-act="stand" id="standBtn" hidden><svg viewBox="0 0 24 24"><path d="M12 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM9 8h6l1 7h-2l-.5 7h-3L10 15H8z"/></svg><span>Stand up</span></button>
-    <button data-act="people" class="d-more"><svg viewBox="0 0 24 24"><path d="M9 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm8 0a3 3 0 1 1 0-6 3 3 0 0 1 0 6zM1 20c0-3.3 3.6-6 8-6s8 2.7 8 6zm16.5 0c0-1.8-.8-3.4-2.1-4.6 3.4.3 6.6 2 6.6 4.6z"/></svg><span>People</span></button>
+    <button class="d-sec" data-act="stand" id="standBtn" hidden><svg viewBox="0 0 24 24"><path d="M12 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM9 8h6l1 7h-2l-.5 7h-3L10 15H8z"/></svg><span>Stand up</span></button>
+    <button data-act="people" class="d-sec"><svg viewBox="0 0 24 24"><path d="M9 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm8 0a3 3 0 1 1 0-6 3 3 0 0 1 0 6zM1 20c0-3.3 3.6-6 8-6s8 2.7 8 6zm16.5 0c0-1.8-.8-3.4-2.1-4.6 3.4.3 6.6 2 6.6 4.6z"/></svg><span>People</span></button>
+      <button data-act="menu" class="d-menu" id="menuBtn" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm10 0h6v6h-6z"/></svg><span>More</span><i class="badge dot" id="menuDot" hidden></i></button>
   </nav>
 
   <!-- drawers -->
@@ -141,6 +146,24 @@
       <h3>My chits</h3>
       <div id="myChits" class="list"><p class="muted small">None yet.</p></div>
     </div>
+  </aside>
+  <aside class="drawer" id="pMenu" aria-hidden="true" aria-label="Class menu">
+    <div class="dr-head"><b>Class menu</b><button class="dr-x" data-close aria-label="Close">✕</button></div>
+    <div class="dr-body">
+      <p class="tiny muted" style="margin:0 0 6px">How do you want to see the class?</p>
+      <div class="menu-view" role="tablist" aria-label="View">
+        <button role="tab" data-mode="room" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v11h-6v-6H9v6H3z"/></svg><b>Classroom</b><small>Walk in, sit with friends (3D)</small></button>
+        <button role="tab" data-mode="focus" aria-selected="true"><svg viewBox="0 0 24 24"><path d="M3 4h18v13H3zm2 2v9h14V6zm3 13h8v2H8z"/></svg><b>Focus</b><small>Just the big board — lightest on data</small></button>
+      </div>
+      <div class="menu-grid" id="menuGrid"></div>
+    </div>
+  </aside>
+
+  <aside class="drawer" id="pChat" aria-hidden="true" aria-label="Class chat">
+    <div class="dr-head"><b>Class chat</b><button class="dr-x" data-close aria-label="Close">✕</button></div>
+    <div class="dr-body chat-body"><div id="chatList" class="chat-list" aria-live="polite"></div>
+      <p class="tiny muted">Everyone in class sees these messages, and sir can read them later. Be kind.</p>
+      <div class="chat-in"><input id="chatIn" maxlength="300" autocomplete="off" placeholder="Message your class…"><button class="btn primary" id="chatSend">Send</button></div></div>
   </aside>
   <aside class="drawer" id="pKit" aria-hidden="true" aria-label="Pens and pencils">
     <div class="dr-head"><b>Pens &amp; pencils</b><button class="dr-x" data-close aria-label="Close">✕</button></div>

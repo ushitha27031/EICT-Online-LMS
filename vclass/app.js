@@ -5,10 +5,11 @@
    seated automatically; laptops and desktops get the 3D room;
    tablets start on the board and can switch the room on.
    ============================================================ */
-import { AVATARS, byId, portrait } from './avatars.js';
+import { AVATARS, byId, portrait, OPTIONS, lookOf, encodeLook, decodeLook, fromLook } from './avatars.js';
 import { openNet, ITEMS } from './net.js';
 import { canEmbed, joinZoom, sizeZoom, fit, onZoom, zoomState, toggleMic, isMuted, leaveZoom } from './zoom.js';
 import { createReader } from './tute.js';
+import { openPC } from './pc.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,11 +37,16 @@ function deviceKind() {
 /* ---------- state ---------- */
 let FB, auth, net, U = null, ALLOW = null, ST = {}, inRoom = false, DEV = 'desk', LAYOUT = 'board';
 let room = null, roomLoading = null, preview = null, AV = store.get('av', 'b1'), NAME = '';
+/* the student's own look: starts from a ready-made character, then any part can be changed */
+let LOOK = decodeLook(store.get('look', null)) || lookOf(byId(AV));
+const myA = () => (IS_T ? byId('t1') : fromLook(LOOK, NAME || 'Me'));
+/* any student's character, from what they share with the class */
+const aOf = p => (p && p.lk ? fromLook(decodeLook(p.lk) || {}, p.n) : byId(p && p.av));
 const PLAYERS = {}, SEATS = {}, ITEMSV = {}, CHITS = {};
 const OWNER = 'ushithasamudaya@gmail.com';
 let IS_T = false;                                   // sir's own account: walks in as the teacher, no seat, no invitation needed
 const SIR_SPOT = { x: 2.3, z: -6.1, ry: 0 };        // beside the board, facing the class
-const meProfile = () => ({ n: NAME, av: AV, ...(IS_T ? { spawn: SIR_SPOT } : {}) });
+const meProfile = () => ({ n: NAME, av: AV, ...(IS_T ? { spawn: SIR_SPOT } : { lk: encodeLook(LOOK) }) });
 let mySeat = null, claiming = 0, ASKS = {}, handled = new Set(), hand = false, hereDone = {}, askSeen = store.get('askSeen', 0), reader = null;
 
 /* =========================================================
@@ -87,7 +93,7 @@ function startLobby() {
     $('.pick').hidden = true; $('#enter').textContent = 'Go into the classroom';
     net.on('state', v => { ST = v || {}; lobbyStatus(); if (inRoom) applyState(); }, () => { ST = {}; lobbyStatus(); });
     if (DEV !== 'phone') import('./scene.js').then(m => { $('#pv').hidden = false; $('#pvImg').hidden = true; preview = m.createPreview($('#pv')); preview.show(byId(AV)); }).catch(() => {});
-    pickAv(AV); lobbyStatus();
+    $('#custom').hidden = true; pickAv(AV); lobbyStatus();
     return;
   }
   drawAvatars('all');
@@ -104,8 +110,8 @@ function startLobby() {
   setTimeout(() => { if (!seen && !inRoom) { $('#lStatus').className = 'status closed'; $('#lStatus').lastElementChild.textContent = 'The virtual classroom is not ready yet';
     $('#lHint').textContent = 'Sir is still setting up the virtual classroom. Please use the normal Zoom link for today\'s class.'; } }, 10000);
   /* a little 3D turntable on laptops and tablets; just the portrait on phones */
-  if (DEV !== 'phone') import('./scene.js').then(m => { $('#pv').hidden = false; $('#pvImg').hidden = true; preview = m.createPreview($('#pv')); preview.show(byId(AV)); }).catch(() => {});
-  pickAv(AV);
+  if (DEV !== 'phone') import('./scene.js').then(m => { $('#pv').hidden = false; $('#pvImg').hidden = true; preview = m.createPreview($('#pv')); preview.show(myA()); }).catch(() => {});
+  showLook(); drawCust();
 }
 function lobbyStatus() {
   const s = $('#lStatus'), ok = !!ALLOW, open = !!ST.open;
@@ -131,11 +137,39 @@ function drawAvatars(g) {
     `<button class="av${a.id === AV ? ' on' : ''}" role="radio" aria-checked="${a.id === AV}" data-av="${a.id}" title="${esc(a.label)}">${portrait(a)}<span>${esc(a.label)}</span></button>`).join('');
 }
 function pickAv(id) {
-  AV = id; if (!IS_T) store.set('av', id);
+  AV = id; if (!IS_T) { store.set('av', id); LOOK = lookOf(byId(id)); store.set('look', LOOK); }
   $$('.av').forEach(b => { b.classList.toggle('on', b.dataset.av === id); b.setAttribute('aria-checked', String(b.dataset.av === id)); });
-  $('#pvImg').innerHTML = portrait(byId(id));
-  if (preview) preview.show(byId(id));
+  showLook(); drawCust();
 }
+function showLook() {
+  $('#pvImg').innerHTML = portrait(myA());
+  if (preview) preview.show(myA());
+}
+/* the look maker: every part of the character, one tap each */
+const CUST = [
+  ['sk', 'Skin', 'sw', OPTIONS.skin], ['fc', 'Face shape', 'chip', OPTIONS.face],
+  ['hr', 'Hair style', 'chip', OPTIONS.hair], ['hc', 'Hair colour', 'sw', OPTIONS.hc],
+  ['tp', 'Top', 'chip', OPTIONS.top], ['tc', 'Top colour', 'sw', OPTIONS.cloth],
+  ['bt', 'Bottom', 'chip', OPTIONS.bottom], ['bc', 'Bottom colour', 'sw', OPTIONS.cloth],
+  ['gl', 'Glasses', 'chip', [[0, 'No glasses'], [1, 'Glasses']]],
+];
+function drawCust() {
+  const box = $('#cust'); if (!box || IS_T) return;
+  const frock = LOOK.tp === 'frock';
+  const row = ([k, t, kind, opts]) => `<div class="cu-row"><b>${t}${k === 'bt' && frock ? ' <span class="muted">· a frock covers it</span>' : ''}</b><div class="cu-opts">${opts.map(o => {
+    const [v, lab] = Array.isArray(o) ? o : [o, o], on = String(LOOK[k]) === String(v), dis = frock && (k === 'bt' || k === 'bc');
+    return kind === 'sw' ? `<button type="button" class="cu-sw" data-lk="${k}" data-v="${v}" aria-pressed="${on}" ${dis ? 'disabled' : ''} title="${lab}" style="background:${v}"></button>`
+      : `<button type="button" class="cu-chip" data-lk="${k}" data-v="${v}" aria-pressed="${on}" ${dis ? 'disabled' : ''}>${lab}</button>`;
+  }).join('')}</div></div>`;
+  const rng = (k, t, lo, hi, arr) => `<div class="cu-row"><b>${t}</b><div class="cu-range"><span>${lo}</span><input type="range" min="0" max="${arr.length - 1}" step="1" data-lr="${k}" value="${Math.max(0, arr.indexOf(+LOOK[k]))}" aria-label="${t}"><span>${hi}</span></div></div>`;
+  box.innerHTML = CUST.map(row).join('') + rng('ht', 'Height', 'Shorter', 'Taller', OPTIONS.height) + rng('bd', 'Build', 'Slim', 'Broad', OPTIONS.build);
+}
+function setLook(k, v) {
+  LOOK = { ...LOOK, [k]: v }; LOOK = decodeLook(LOOK) || LOOK; store.set('look', LOOK);
+  showLook(); drawCust();
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-lk]'); if (b) setLook(b.dataset.lk, /^(gl)$/.test(b.dataset.lk) ? +b.dataset.v : b.dataset.v); });
+document.addEventListener('input', e => { const r = e.target.closest('[data-lr]'); if (r) setLook(r.dataset.lr, (r.dataset.lr === 'ht' ? OPTIONS.height : OPTIONS.build)[+r.value]); });
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-av]'); if (a) pickAv(a.dataset.av);
   const g = e.target.closest('[data-g]'); if (g) drawAvatars(g.dataset.g);
@@ -164,7 +198,7 @@ async function enterRoom() {
     toast('Could not join the classroom. Check your internet.', 'bad');
   }
   setLayout(LAYOUT);
-  $('#modeSeg').hidden = DEV === 'phone';
+  $('#modeSeg').hidden = DEV === 'phone';  /* phones: the More menu has Classroom / Focus */
   applyState();
   $('#enter').textContent = 'Walk into class';
 }
@@ -183,7 +217,7 @@ async function present(first) {
   try {
     const keep = mySeat || sessionStorage.getItem('vc.seat:' + ROOM_ID + ':' + (ST.session || ''));
     const pos = keep ? seatXZ(keep) : { x: 6.0, z: 6.6 };
-    await net.enter(U.uid, { n: NAME, av: AV, dev: DEV === 'phone' ? 'm' : DEV === 'tablet' ? 't' : 'd', x: pos.x, z: pos.z, ry: Math.PI }, ST.session || '');
+    await net.enter(U.uid, { n: NAME, av: AV, lk: encodeLook(LOOK), dev: DEV === 'phone' ? 'm' : DEV === 'tablet' ? 't' : 'd', x: pos.x, z: pos.z, ry: Math.PI }, ST.session || '');
     let got = null;
     claiming++;
     try {
@@ -223,12 +257,14 @@ async function loadRoom() {
       onSeat: sid => chooseSeat(sid),
       onStand: () => standUp(),
       onTute: () => openTute(),
+      onPC: sid => { if (mySeat && sid !== mySeat) toast('That is a classmate\'s computer — this opens yours.'); openPC({ name: NAME }); },
       onFrame: () => placeZoom(),
       onView: v => $('#viewBtn').classList.toggle('on', v === 'first'),
     });
     room.setOccupied(sid => taken(sid));
     for (const uid in PLAYERS) room.upsert(uid, PLAYERS[uid]);
     room.setBoard(boardData());
+    room.setLab(ST.mode === 'lab');
     paintItems();
     $('#viewBtn').hidden = false;
     return room;
@@ -260,20 +296,28 @@ function setupRoomListeners() {
   if (listening) return; listening = true;
   net.onChildren('players', {
     add: (k, v) => { PLAYERS[k] = v; if (room) room.upsert(k, v); people(); },
-    change: (k, v) => { PLAYERS[k] = v; if (room) room.upsert(k, v); people(); },
+    change: (k, v) => { PLAYERS[k] = v; if (room) room.upsert(k, v); people();
+      if (k === U.uid && v && v.seat && v.seat !== mySeat && SEATS[v.seat] && SEATS[v.seat].u === U.uid) movedBySir(v.seat); },
     remove: k => { delete PLAYERS[k]; if (room) room.remove(k); people(); if (k === U.uid && inRoom && net.connected) setTimeout(() => { if (inRoom && !PLAYERS[U.uid]) present(); }, 1500); },
   }, () => {});
   net.on('seats', v => {
     Object.keys(SEATS).forEach(k => delete SEATS[k]); Object.assign(SEATS, v || {});
     if (mySeat && !claiming && (!SEATS[mySeat] || SEATS[mySeat].u !== U.uid) && net.connected && !presentBusy) {
-      /* sir moved me, or freed my chair */
-      net.seat = null; setMySeat(null); if (room) room.standUp(); toast('Your chair was freed by sir.');
-      if (LAYOUT === 'board') { claiming++; net.autoSeat(SEAT_ORDER, taken).then(s => s && setMySeat(s)).finally(() => claiming--); }
+      /* sir moved me (the new chair arrives a moment later), or freed my chair */
+      const was = mySeat;
+      setTimeout(() => {
+        if (mySeat !== was || (SEATS[was] && SEATS[was].u === U.uid)) return;
+        const p = PLAYERS[U.uid]; if (p && p.seat && SEATS[p.seat] && SEATS[p.seat].u === U.uid) { movedBySir(p.seat); return; }
+        net.seat = null; setMySeat(null); if (room) room.standUp(); toast('Your chair was freed by sir.');
+        if (LAYOUT === 'board') { claiming++; net.autoSeat(SEAT_ORDER, taken).then(s => s && setMySeat(s)).finally(() => claiming--); }
+      }, 600);
     }
     paintItems();
   });
   net.on('items', v => { Object.keys(ITEMSV).forEach(k => delete ITEMSV[k]); Object.assign(ITEMSV, v || {}); paintItems(); drawKit(); });
   net.on('asks/' + U.uid, v => { ASKS = v || {}; askQueue(); });
+  net.on('sanctions/' + U.uid, v => { SAN = v || {}; sanctions(); });
+  chatSess = null; syncChat();
   net.on('chits/' + U.uid, v => { Object.keys(CHITS).forEach(k => delete CHITS[k]); Object.assign(CHITS, v || {}); drawChits(); });
   net.onFx((k, f) => {
     if (f.k === 'chit' && room) room.playChit(f.path || []);
@@ -311,6 +355,12 @@ function applyState() {
     if (Date.now() - (ck.at || 0) < 10 * 60000) ask('Attendance', 'Sir is marking attendance. Tap "I\'m here".', [['Later', 0], ["I'm here", 1]]).then(y => y && markHere());
   }
   $('#hereBtn').classList.toggle('pulse', !!(ck && ck.id && !hereDone[ck.id]));
+  /* computer lab: a PC on every desk, and a "My PC" button for everyone (phones too) */
+  const lab = ST.mode === 'lab';
+  if (lab !== (document.body.dataset.mode === 'lab')) { document.body.dataset.mode = lab ? 'lab' : 'lecture'; if (lab) toast('Computer lab: open "My PC" to code in HTML or Python.', 'ok'); }
+  $('#pcBtn').hidden = !lab;
+  if (net && net.uid) syncChat();
+  if (room) room.setLab(lab);
   if (room) room.setBoard(boardData());
 }
 
@@ -318,11 +368,10 @@ function applyState() {
    layout: the 3D room or the board
    ========================================================= */
 async function setLayout(l) {
-  if (l === 'room' && DEV === 'phone') l = 'board';
   LAYOUT = l; document.body.dataset.layout = l;
   $$('[data-mode]').forEach(b => b.setAttribute('aria-selected', String((b.dataset.mode === 'room') === (l === 'room'))));
   if (l === 'room') {
-    hint('Loading the classroom…', 3000);
+    hint(DEV === 'desk' ? 'Loading the classroom…' : 'Loading the classroom… Drag to look around, tap a chair to sit. More → Focus for the big board.', DEV === 'desk' ? 3000 : 6000);
     await loadRoom();
     if (!room.hasMe) room.setMe(U.uid, meProfile(), mySeat || undefined);
     room.resume();
@@ -330,17 +379,57 @@ async function setLayout(l) {
   $('#standBtn').hidden = !(mySeat && l === 'room');
   placeZoom(true);
 }
-$$('[data-mode]').forEach(b => b.onclick = () => setLayout(b.dataset.mode === 'room' ? 'room' : 'board'));
+$$('[data-mode]').forEach(b => b.onclick = () => { closeDrawers(); setLayout(b.dataset.mode === 'room' ? 'room' : 'board'); });
 /* a laptop window squeezed under 768 px falls back to the board */
-let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (inRoom && LAYOUT === 'room' && innerWidth < 768) setLayout('board'); placeZoom(true); }, 150); });
+let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (inRoom && LAYOUT === 'room' && DEV === 'desk' && innerWidth < 768) setLayout('board'); placeZoom(true); }, 150); });
 addEventListener('orientationchange', () => setTimeout(() => placeZoom(true), 300));
 
 /* the Zoom picture sits exactly on the board — in the 3D room, on the board view, or in a small corner window */
 let zr = '', zt;
 /* YouTube live on the board: no Zoom keys needed. One player only, in the same place the Zoom picture would be. */
 let YT = '';
-const ytSrc = y => !y ? '' : y.v ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(y.v)}?autoplay=1&playsinline=1&rel=0&modestbranding=1`
-  : y.ch ? `https://www.youtube.com/embed/live_stream?channel=${encodeURIComponent(y.ch)}&autoplay=1&playsinline=1` : '';
+/* The player starts muted, so every browser lets it play straight away; the sound is switched on through
+   YouTube's own player commands (no need to touch the video, which sits inside the 3D board). */
+const YTB = () => (window.VC_CDN && window.VC_CDN.yt) || 'https://www.youtube-nocookie.com/embed/';
+const YTQ = () => `autoplay=1&mute=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`;
+const ytSrc = y => !y ? '' : y.v ? `${YTB()}${encodeURIComponent(y.v)}?${YTQ()}`
+  : y.ch ? `https://www.youtube.com/embed/live_stream?channel=${encodeURIComponent(y.ch)}&${YTQ()}` : '';
+let ytMuted = true, ytHeard = false, ytTry = 0;
+function ytPost(msg) { const f = $('#ytRoot iframe'); if (f && f.contentWindow) f.contentWindow.postMessage(JSON.stringify(msg), '*'); }
+const ytCmd = (func, args) => ytPost({ event: 'command', func, args: args || [] });
+function ytSoundOn() { ytCmd('unMute'); ytCmd('setVolume', [100]); ytCmd('playVideo'); }
+/* ask the player to tell us when it is muted or not, until it answers */
+function ytListen() {
+  clearTimeout(ytListen.t); if (!YT || ytHeard || ytTry++ > 20) return;
+  ytPost({ event: 'listening', id: 'vc', channel: 'widget' });
+  ytListen.t = setTimeout(ytListen, 700);
+}
+addEventListener('message', e => {
+  let ok = false;
+  try { const h = new URL(e.origin).hostname; ok = /(^|\.)youtube(-nocookie)?\.com$/.test(h) || e.origin === new URL(YTB(), location.href).origin; } catch (x) {}
+  if (!ok || typeof e.data !== 'string') return;
+  let d; try { d = JSON.parse(e.data); } catch (x) { return; }
+  if (!d || !YT) return;
+  if (d.event === 'onReady' || d.event === 'initialDelivery') { ytHeard = true; ytSoundOn(); }
+  const info = d.info || {};
+  if ('muted' in info) { ytHeard = true; ytMuted = !!info.muted; soundUi(); }
+});
+function soundUi() {
+  const b = $('#soundBtn'), z = zoomState() === 'joined';
+  b.hidden = !YT && !z;
+  if (YT) { b.querySelector('span').textContent = ytMuted ? 'Tap for sound' : 'Sound on'; b.classList.toggle('pulse', ytMuted); b.classList.toggle('on', !ytMuted); }
+  else if (z) { b.querySelector('span').textContent = 'Sound'; b.classList.remove('pulse', 'on'); }
+}
+function soundButton() {
+  if (YT) {
+    if (!ytMuted) { ytCmd('mute'); return; }
+    ytSoundOn();
+    setTimeout(() => { if (YT && ytMuted) toast('Still no sound? Press Focus, then tap the speaker on the video.'); }, 2500);
+    return;
+  }
+  /* Zoom: its own "Join Audio" button is on the Zoom bar — show the board flat so it can be pressed */
+  if (zoomState() === 'joined') { if (LAYOUT === 'room') setLayout('board'); toast('Tap "Join Audio" on the Zoom bar under the lecture.'); }
+}
 const ytMode = () => (ST.boardSrc || 'youtube') === 'youtube' && !!ST.yt;
 function showYT() {
   const src = ytSrc(ST.yt); if (!src) return;
@@ -348,12 +437,17 @@ function showYT() {
     const f = document.createElement('iframe');
     f.src = src; f.title = 'Live lecture'; f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen = true;
     f.referrerPolicy = 'strict-origin-when-cross-origin';
+    ytMuted = true; ytHeard = false; ytTry = 0;
+    /* the "Join lecture" tap is still fresh: try the sound at once, and again once the player is ready */
+    f.addEventListener('load', () => { ytListen(); ytSoundOn(); });
     $('#ytRoot').replaceChildren(f); YT = src;
   }
+  else ytSoundOn();
+  soundUi();
   $('#ytRoot').hidden = false; $('#zoomRoot').hidden = true;
   boardUi();
 }
-function stopYT() { if (!YT) return; YT = ''; $('#ytRoot').replaceChildren(); $('#ytRoot').hidden = true; $('#zoomRoot').hidden = false; boardUi(); }
+function stopYT() { if (!YT) return; YT = ''; $('#ytRoot').replaceChildren(); $('#ytRoot').hidden = true; $('#zoomRoot').hidden = false; soundUi(); boardUi(); }
 const boardOn = () => !!YT || zoomState() === 'joined' || zoomState() === 'joining';
 function boardUi() {
   const s = zoomState();
@@ -406,6 +500,7 @@ function placeZoom(force) {
   if (!YT) { clearTimeout(zt); zt = setTimeout(() => sizeZoom(f.w, f.h), 250); }
 }
 onZoom((s, why) => {
+  soundUi();
   $('#micBtn').hidden = s !== 'joined';
   $('#micBtn span').textContent = isMuted() ? 'Mic off' : 'Mic on';
   $('#micBtn').classList.toggle('on', !isMuted());
@@ -422,13 +517,18 @@ onZoom((s, why) => {
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b || !inRoom) return;
   const a = b.dataset.act;
+  if (b.closest('#pMenu')) closeDrawers();
+  if (a === 'menu') { drawMenu(); openDrawer('#pMenu'); }
   if (a === 'join') joinLecture(b);
+  if (a === 'sound') soundButton();
+  if (a === 'pc') openPC({ name: NAME });
   if (a === 'mic') { const m = await toggleMic(); if (m != null) toast(m ? 'Your mic is off.' : 'Your mic is on — sir can hear you.'); }
   if (a === 'full') fullscreen();
   if (a === 'tute') openTute(true);
   if (a === 'ask') openDrawer('#pAsk');
   if (a === 'kit') { drawKit(); openDrawer('#pKit'); }
   if (a === 'people') { people(); openDrawer('#pPeople'); }
+  if (a === 'chat') { openDrawer('#pChat'); drawChat(); setTimeout(() => $('#chatIn').focus(), 300); }
   if (a === 'here') markHere();
   if (a === 'hand') { hand = !hand; net.move({ hand }); if (room) room.setMyHand(hand); $('#handBtn').classList.toggle('on', hand); toast(hand ? 'Hand up — sir can see it.' : 'Hand down.'); }
   if (a === 'stand') standUp();
@@ -436,6 +536,22 @@ document.addEventListener('click', async e => {
   if (a === 'leave') leaveRoom();
 });
 document.addEventListener('click', e => { if (e.target.closest('[data-close]')) closeDrawers(); });
+
+/* phones: the dock keeps the main buttons; everything else is one tap away in the More menu */
+function drawMenu() {
+  const tiles = $$('.dock .d-sec').filter(b => !b.hidden).map(b => {
+    const c = b.cloneNode(true); c.removeAttribute('id'); c.classList.remove('d-sec');
+    c.querySelectorAll('[id]').forEach(x => x.removeAttribute('id')); return c.outerHTML; });
+  if (room && LAYOUT === 'room') tiles.push('<button data-act="view"><svg viewBox="0 0 24 24"><path d="M12 5c5 0 9 4.5 10 7-1 2.5-5 7-10 7S3 14.5 2 12c1-2.5 5-7 10-7zm0 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg><span>Change view</span></button>');
+  tiles.push('<button data-act="leave" class="m-leave"><svg viewBox="0 0 24 24"><path d="M10 3h9a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-9v-2h9V5h-9zM9 8l1.4 1.4L8.8 11H16v2H8.8l1.6 1.6L9 16l-4-4z"/></svg><span>Leave class</span></button>');
+  $('#menuGrid').innerHTML = tiles.join('');
+}
+/* a gold dot on "More" when something inside it wants attention (attendance, new pens…) */
+new MutationObserver(() => {
+  const want = $$('.dock .d-sec').some(b => !b.hidden && (b.classList.contains('pulse') || [...b.querySelectorAll('.badge')].some(x => !x.hidden)));
+  if ($('#menuDot').hidden === want) $('#menuDot').hidden = !want;  /* only on a change: the dot sits inside the dock too */
+  if ($('#pMenu').classList.contains('on')) drawMenu();
+}).observe($('.dock'), { subtree: true, attributes: true, attributeFilter: ['class', 'hidden'], childList: true, characterData: true });
 function openDrawer(id) { closeDrawers(id); const d = $(id); d.classList.add('on'); d.setAttribute('aria-hidden', 'false'); }
 function closeDrawers(except) { $$('.drawer').forEach(d => { if ('#' + d.id === except) return; if (d.id === 'pTute' && reader) { if (reader.isOpen) reader.close(); return; } d.classList.remove('on'); d.setAttribute('aria-hidden', 'true'); }); }
 addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawers(); });
@@ -497,8 +613,9 @@ $('#chitSend').onclick = async () => {
   try {
     await net.sendChit(q, chitPath());
     $('#chitQ').value = ''; $('#chitN').textContent = '0 / 600';
+    flyNote($('#chitSend'));
     toast('Folded and passed forward. Only sir can read it.', 'ok');
-    if (room && mySeat) room.playChit(chitPath());          // you see it at once, without waiting for the round trip
+    if (room && mySeat && LAYOUT === 'room') room.playChit(chitPath());          // you see it at once, without waiting for the round trip
     if (DEV === 'phone' || LAYOUT === 'board') closeDrawers();
   } catch (e) { toast('Could not send the chit. Check your internet.', 'bad'); }
   b.disabled = false;
@@ -510,12 +627,90 @@ function chitPath() {
   for (let i = r - 1; i >= 0; i--) { const sid = `r${i}c${c}`; if (SEATS[sid] && PLAYERS[SEATS[sid].u] && PLAYERS[SEATS[sid].u].seat === sid) path.push(sid); }
   return path;
 }
+/* a paper plane folds up from the Send button and flies up to sir's desk (every device, no 3D needed) */
+function flyNote(from) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const r = (from || document.body).getBoundingClientRect(), x0 = r.left + r.width / 2, y0 = r.top + r.height / 2;
+  const x1 = innerWidth - 70, y1 = 70;
+  const p = document.createElement('div'); p.className = 'plane';
+  p.innerHTML = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M4 30 60 6 40 58 30 36z" fill="#fffdf2" stroke="#c9a227" stroke-width="2" stroke-linejoin="round"/><path d="M30 36 60 6 22 30z" fill="#efe6c8"/></svg>';
+  document.body.appendChild(p);
+  const k = [];
+  for (let i = 0; i <= 24; i++) { const t = i / 24, x = x0 + (x1 - x0) * t + Math.sin(t * Math.PI * 2) * 60 * (1 - t), y = y0 + (y1 - y0) * t - Math.sin(t * Math.PI) * 120;
+    k.push({ transform: `translate(${x - 28}px,${y - 28}px) rotate(${-35 + Math.sin(t * Math.PI * 3) * 18}deg) scale(${t < 0.12 ? 0.3 + t * 6 : 1 - t * 0.35})`, opacity: t > 0.92 ? (1 - t) * 12 : 1 }); }
+  const an = p.animate(k, { duration: 1500, easing: 'cubic-bezier(.4,0,.2,1)' });
+  const trail = setInterval(() => { const m = new DOMMatrix(getComputedStyle(p).transform); const d = document.createElement('i'); d.className = 'plane-dot'; d.style.left = m.e + 28 + 'px'; d.style.top = m.f + 28 + 'px'; document.body.appendChild(d); setTimeout(() => d.remove(), 700); }, 45);
+  an.onfinish = () => { clearInterval(trail); p.remove();
+    const pop = document.createElement('div'); pop.className = 'plane-pop'; pop.textContent = '✓ On sir\'s desk'; pop.style.left = x1 - 60 + 'px'; pop.style.top = y1 + 10 + 'px'; document.body.appendChild(pop); setTimeout(() => pop.remove(), 1800); };
+}
+let lastRej = store.get('lastRej', 0);
+function chitState(c) {
+  if (c.rej) return ['rej', 'Sir set this aside' + (c.rr ? ': ' + c.rr : '') ];
+  if (c.reply) return ['ans', 'Answered'];
+  if (c.done) return ['ans', 'Sir answered it in class'];
+  if (c.seen) return ['seen', 'Sir opened it'];
+  return ['sent', 'Sealed · on sir\'s desk'];
+}
+/* ---------- sir moved me, sir's warnings, chat mute ---------- */
+let SAN = {}, lastWarn = store.get('lastWarn', 0);
+async function movedBySir(sid) {
+  if (mySeat === sid) return;
+  await net.adoptSeat(sid); setMySeat(sid);
+  if (room) { room.sitNow(sid); }
+  net.move({ ...seatXZ(sid), ry: Math.PI, a: 'sit' });
+  toast('Sir moved you to ' + seatName(sid) + '.');
+}
+function sanctions() {
+  const w = SAN.warn;
+  if (w && w.at && w.at > lastWarn) { lastWarn = w.at; store.set('lastWarn', w.at); ask('A warning from sir', w.t || 'Please follow the class rules.', [['OK, sorry', 1]]); }
+  drawChat();
+}
+const mutedUntil = () => (SAN.mute && SAN.mute > net.now() ? SAN.mute : 0);
+
+/* ---------- class chat ---------- */
+const CHAT = new Map(); let chatSeen = 0, lastSay = 0, chatSess = null, chatOff = null;
+/* listen to this class's chat; a new class (session) starts a fresh chat */
+function syncChat() {
+  const s = inRoom ? ST.session || '' : '';
+  if (s === chatSess) return; chatSess = s;
+  if (chatOff) { chatOff(); chatOff = null; }
+  CHAT.clear(); drawChat();
+  if (s) chatOff = net.onChat(s, (k, m) => { CHAT.set(k, m); drawChat(true, m); }, k => { CHAT.delete(k); drawChat(); });
+}
+function drawChat(fresh, m) {
+  const box = $('#chatList'); if (!box) return;
+  const open = $('#pChat').classList.contains('on');
+  const list = [...CHAT.entries()].sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
+  box.innerHTML = list.length ? list.map(([k, c]) => `<div class="msg${c.u === U.uid ? ' mine' : ''}${c.sir ? ' sir' : ''}"><b>${esc(c.n)}</b><span>${esc(c.t)}</span><time>${c.at ? new Date(c.at).toLocaleTimeString('en-GB', { timeZone: 'Asia/Colombo', hour: '2-digit', minute: '2-digit' }) : ''}</time></div>`).join('')
+    : '<p class="muted small">No messages yet. Say hello to your class!</p>';
+  if (open) { box.scrollTop = box.scrollHeight; chatSeen = Math.max(chatSeen, ...list.map(([, c]) => c.at || 0)); }
+  const unread = list.filter(([, c]) => (c.at || 0) > chatSeen && c.u !== U.uid).length;
+  $('#chatBadge').hidden = !unread || open; $('#chatBadge').textContent = unread > 9 ? '9+' : unread;
+  const mu = mutedUntil();
+  $('#chatIn').disabled = $('#chatSend').disabled = !!mu;
+  $('#chatIn').placeholder = mu ? 'Sir muted your chat until ' + new Date(mu).toLocaleTimeString('en-GB', { timeZone: 'Asia/Colombo', hour: '2-digit', minute: '2-digit' }) : 'Message your class…';
+  if (mu) { clearTimeout(drawChat.t); drawChat.t = setTimeout(drawChat, mu - net.now() + 500); }
+}
+async function sendChat() {
+  const t = $('#chatIn').value.trim(); if (!t) return;
+  if (mutedUntil()) { toast('Sir has muted your chat for now.'); return; }
+  if (Date.now() - lastSay < 1500) { toast('Slow down a little.'); return; }
+  lastSay = Date.now(); $('#chatIn').value = '';
+  if (!ST.session) { toast('The class chat opens when sir opens the classroom.'); return; }
+  try { await net.say(ST.session, t.slice(0, 300)); } catch (e) { toast(/permission/i.test(e.message || '') ? 'Sir has muted your chat for now.' : 'Could not send. Check your internet.', 'bad'); }
+}
+$('#chatSend').onclick = sendChat;
+$('#chatIn').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(); } });
+new MutationObserver(() => drawChat()).observe($('#pChat'), { attributes: true, attributeFilter: ['class'] });
+
 function drawChits() {
   const l = Object.entries(CHITS).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
+  for (const [, c] of l) if (c.rej && (c.sAt || 0) > lastRej) { lastRej = c.sAt || Date.now(); store.set('lastRej', lastRej); toast('Sir set one of your chits aside' + (c.rr ? ': ' + c.rr : '.')); }
   const unread = l.filter(([, c]) => c.reply && (c.rAt || 0) > askSeen).length;
   $('#askBadge').hidden = !unread; $('#askBadge').textContent = unread;
   for (const [, c] of l) if (c.reply && (c.rAt || 0) > askSeen && $('#pAsk').classList.contains('on') === false && (c.rAt || 0) > (window._lastReplyToast || 0)) { window._lastReplyToast = c.rAt; toast('Sir answered your chit!', 'ok'); }
-  $('#myChits').innerHTML = l.length ? l.map(([, c]) => `<div class="chit${c.reply ? ' answered' : ''}"><p class="q">${esc(c.q)}</p>${c.reply ? `<p class="a"><b>Sir:</b> ${esc(c.reply)}</p>` : '<p class="tiny muted">Waiting for sir…</p>'}</div>`).join('') : '<p class="muted small">None yet.</p>';
+  $('#myChits').innerHTML = l.length ? l.map(([, c]) => { const [k, t] = chitState(c);
+    return `<div class="chit ${k === 'ans' ? 'answered' : k === 'rej' ? 'rejected' : ''}"><p class="q">${esc(c.q)}</p>${c.reply ? `<p class="a"><b>Sir:</b> ${esc(c.reply)}</p>` : ''}<span class="cstate ${k}">${esc(t)}</span></div>`; }).join('') : '<p class="muted small">None yet.</p>';
 }
 new MutationObserver(() => { if ($('#pAsk').classList.contains('on')) { const m = Math.max(0, ...Object.values(CHITS).map(c => c.rAt || 0)); if (m > askSeen) { askSeen = m; store.set('askSeen', m); drawChits(); } } })
   .observe($('#pAsk'), { attributes: true, attributeFilter: ['class'] });
@@ -588,7 +783,7 @@ function people() {
   $('#tCount').textContent = list.length + ' in class';
   $('#peopleH').textContent = list.length + ' in class';
   $('#peopleList').innerHTML = list.sort((a, b) => String(a[1].seat || 'z').localeCompare(String(b[1].seat || 'z'))).map(([uid, p]) =>
-    `<div class="person${uid === U.uid ? ' me' : ''}"><span class="pav">${portrait(byId(p.av))}</span><div><b>${esc(p.n)}${uid === U.uid ? ' (you)' : ''}</b><small>${p.seat ? seatName(p.seat) : 'walking around'}${p.dev === 'm' ? ' · phone' : ''}</small></div>${p.hand ? '<span class="hand-on">Hand up</span>' : ''}</div>`).join('');
+    `<div class="person${uid === U.uid ? ' me' : ''}"><span class="pav">${portrait(aOf(p))}</span><div><b>${esc(p.n)}${uid === U.uid ? ' (you)' : ''}</b><small>${p.seat ? seatName(p.seat) : 'walking around'}${p.dev === 'm' ? ' · phone' : ''}</small></div>${p.hand ? '<span class="hand-on">Hand up</span>' : ''}</div>`).join('');
   if ($('#pKit').classList.contains('on')) drawKit();
 }
 
@@ -626,7 +821,7 @@ document.addEventListener('click', e => { const t = e.target.closest('[data-tute
 /* ---------- leaving ---------- */
 async function leaveRoom(msg) {
   if (!inRoom) return; inRoom = false;
-  await leaveZoom(); await net.leave(); mySeat = null;
+  await leaveZoom(); await net.leave(); mySeat = null; if (chatOff) chatOff(); chatOff = null; chatSess = null;
   if (room) { room.dispose(); room = null; roomLoading = null; }
   closeDrawers(); exitFull();
   Object.keys(PLAYERS).forEach(k => delete PLAYERS[k]);

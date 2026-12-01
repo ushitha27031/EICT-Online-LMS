@@ -16,6 +16,7 @@ const fmtT = t => t ? new Date(t).toLocaleTimeString('en-GB', { timeZone: 'Asia/
 const seatName = sid => { const m = /^r(\d)c(\d)$/.exec(sid || ''); return m ? `R${+m[1] + 1}·S${+m[2] + 1}` : '—'; };
 
 let FB, auth, F, fs, R, db, U;
+let SAN = {}, DISC = {}, CHATS = {}, chatOff = null, CHAT_SESS = '';
 let STUD = {}, ST = {}, ALLOW = {}, BLOCK = {}, PLAYERS = {}, SEATS = {}, CHITS = {}, LOG = {}, ATT = {};
 const ref = p => R.ref(db, `vc/${ROOM}/${p}`);
 const TS = () => R.serverTimestamp();
@@ -61,6 +62,7 @@ $$('[data-tab]').forEach(b => b.onclick = () => {
   $$('[data-tab]').forEach(x => x.setAttribute('aria-selected', String(x === b)));
   $$('[data-pane]').forEach(p => (p.hidden = p.dataset.pane !== b.dataset.tab));
   if (b.dataset.tab === 'att') drawAtt();
+  if (b.dataset.tab === 'chat') { drawChatAll(); drawDisc(); }
 });
 
 let everConnected = false, waited = false;
@@ -84,7 +86,7 @@ async function start() {
   drawBatches();
   R.onValue(R.ref(db, '.info/connected'), s => { CONNECTED = !!s.val(); if (CONNECTED) everConnected = true; drawConn(); });
   setTimeout(() => { waited = true; drawConn(); }, 8000);
-  R.onValue(ref('state'), s => { DENIED = false; ST = s.val() || {}; drawState(); drawConn(); }, e => { if (why(e)) { DENIED = true; drawConn(); } });
+  R.onValue(ref('state'), s => { DENIED = false; const was = ST.session; ST = s.val() || {}; drawState(); drawConn(); if (ST.session !== was) drawChatSess(); }, e => { if (why(e)) { DENIED = true; drawConn(); } });
   R.onValue(ref('allow'), s => { ALLOW = s.val() || {}; drawCount(); drawLive(); });
   R.onValue(ref('block'), s => { BLOCK = s.val() || {}; drawBlocked(); });
   R.onValue(ref('players'), s => { PLAYERS = s.val() || {}; drawLive(); });
@@ -92,6 +94,8 @@ async function start() {
   R.onValue(ref('chits'), s => { const v = s.val() || {}; newChits(v); CHITS = v; drawChits(); });
   R.onValue(ref('log'), s => { LOG = s.val() || {}; drawSessions(); });
   R.onValue(ref('att'), s => { ATT = s.val() || {}; drawSessions(); });
+  R.onValue(ref('sanctions'), s => { SAN = s.val() || {}; drawLive(); });
+  R.onValue(ref('discipline'), s => { DISC = s.val() || {}; drawChatSess(); drawDisc(); });
 }
 
 /* =========================================================
@@ -128,6 +132,7 @@ function drawState() {
   }
   $('#bOpen').textContent = ST.open ? 'Update class list & title' : 'Open classroom';
   $('#bLive').hidden = !!ST.live; $('#bPause').hidden = !ST.live;
+  $$('[name="cmode"]').forEach(r => (r.checked = r.value === (ST.mode || 'lecture')));
   $('#aText').placeholder = ST.announce && ST.announce.text ? 'Now showing: ' + ST.announce.text : 'e.g. Open your tute at page 12';
   drawTutes(); drawCount();
 }
@@ -153,6 +158,7 @@ $('#bEnd').onclick = e => act(e.target, async () => {
   for (const id in it) if (it[id].h !== it[id].o) up['items/' + id + '/h'] = it[id].o;
   await R.update(ref(''), up);
 }, 'Class ended. Attendance is saved.');
+document.addEventListener('change', e => { if (e.target.name === 'cmode') act(null, () => R.update(ref('state'), { mode: e.target.value }), e.target.value === 'lab' ? 'Computer lab — students can open their PCs now.' : 'Back to the lecture room.'); });
 $('#aSend').onclick = e => act(e.target, async () => { const t = $('#aText').value.trim(); if (!t) stop('Write the announcement first.'); await R.update(ref('state'), { announce: { text: t, at: TS() } }); $('#aText').value = ''; }, 'Sent to the class.');
 $('#aClear').onclick = e => act(e.target, () => R.update(ref('state'), { announce: null }), 'Cleared.');
 $('#bCheck').onclick = e => act(e.target, async () => { if (!ST.open) stop('Open the classroom first.'); await R.update(ref('state'), { attendCheck: { id: 'c' + Date.now(), at: TS() } }); }, 'Everyone has been asked.');
@@ -179,7 +185,7 @@ function drawLive() {
   $('#liveRows').innerHTML = ps.sort((a, b) => String(a[1].seat || 'z').localeCompare(String(b[1].seat || 'z'))).map(([uid, p]) => {
     const w = who(uid);
     return `<tr><td><b>${esc(w.name)}</b><br><small class="muted">${esc(w.code)} · shows as "${esc(p.n)}"</small>${p.hand ? '<br><span class="hand-on">Hand up</span>' : ''}</td><td>${seatName(p.seat)}</td><td>${{ m: 'Phone', t: 'Tablet', d: 'Computer' }[p.dev] || '—'}</td>
-      <td><div class="btns" style="margin:0">${p.hand ? `<button class="btn sm" data-lower="${esc(uid)}">Lower hand</button>` : ''}${U && uid === U.uid ? '' : `<button class="btn sm danger" data-kick="${esc(uid)}">Remove</button>`}</div></td></tr>`;
+      <td><div class="btns" style="margin:0">${p.hand ? `<button class="btn sm" data-lower="${esc(uid)}">Lower hand</button>` : ''}${U && uid === U.uid ? '' : `<button class="btn sm" data-warn="${esc(uid)}">Warn</button><button class="btn sm" data-mute="${esc(uid)}">${(SAN[uid] || {}).mute > Date.now() ? 'Unmute chat' : 'Mute chat 10 min'}</button>${p.seat ? `<button class="btn sm" data-back="${esc(uid)}">Move to back</button>` : ''}<button class="btn sm danger" data-kick="${esc(uid)}">Remove</button>`}</div></td></tr>`;
   }).join('') || '<tr><td colspan="4" class="muted">Nobody in the room yet.</td></tr>';
 }
 document.addEventListener('click', e => {
@@ -190,8 +196,21 @@ document.addEventListener('click', e => {
     const uid = k.dataset.kick, w = who(uid);
     if (!confirm(`Remove ${w.name} from this class? They cannot come back in until you let them.`)) return;
     const p = PLAYERS[uid] || {};
-    act(null, () => R.update(ref(''), { ['allow/' + uid]: null, ['players/' + uid]: null, ...(p.seat ? { ['seats/' + p.seat]: null } : {}), ['block/' + uid]: { n: w.name || '', at: TS() } }), 'Removed.');
+    act(null, async () => { await R.update(ref(''), { ['allow/' + uid]: null, ['players/' + uid]: null, ...(p.seat ? { ['seats/' + p.seat]: null } : {}), ['block/' + uid]: { n: w.name || '', at: TS() } }); await logDisc(uid, 'Removed from the class'); }, 'Removed.');
   }
+  const wn = e.target.closest('[data-warn]');
+  if (wn) { const uid = wn.dataset.warn, w = who(uid); const t = prompt(`Warning for ${w.name} — they see this on their screen:`, 'Please follow the class rules and focus on the lesson.'); if (t === null) return;
+    act(wn, async () => { await R.update(ref('sanctions/' + uid), { warn: { t: t.trim().slice(0, 200) || 'Please follow the class rules.', at: TS() } }); await logDisc(uid, 'Warning', t.trim()); }, 'Warning sent.'); }
+  const mu = e.target.closest('[data-mute]');
+  if (mu) { const uid = mu.dataset.mute, on = !((SAN[uid] || {}).mute > Date.now());
+    act(mu, async () => { await R.update(ref('sanctions/' + uid), { mute: on ? Date.now() + 10 * 60000 : 0 }); await logDisc(uid, on ? 'Chat muted for 10 minutes' : 'Chat unmuted'); }, on ? 'Muted for 10 minutes.' : 'Unmuted.'); }
+  const bk = e.target.closest('[data-back]');
+  if (bk) { const uid = bk.dataset.back, p = PLAYERS[uid] || {};
+    const back = [4, 3, 2].flatMap(r => [0, 5, 1, 4, 2, 3].map(c => `r${r}c${c}`)).find(sid => !(SEATS[sid] && PLAYERS[SEATS[sid].u] && PLAYERS[SEATS[sid].u].seat === sid));
+    if (!back) return toast('No free chair at the back.');
+    const m = /^r(\d)c(\d)$/.exec(back), X = [-4.65, -3.55, -0.55, 0.55, 3.55, 4.65][+m[2]], Z = [-4.3, -2.7, -1.1, 0.5, 2.1][+m[1]] + 0.56;
+    act(bk, async () => { await R.update(ref(''), { ...(p.seat ? { ['seats/' + p.seat]: null } : {}), ['seats/' + back]: { u: uid, at: TS() }, ['players/' + uid + '/seat']: back, ['players/' + uid + '/x']: X, ['players/' + uid + '/z']: Z, ['players/' + uid + '/a']: 'sit' });
+      await logDisc(uid, 'Moved to the back', seatName(back)); }, 'Moved to ' + seatName(back) + '.'); }
   const l = e.target.closest('[data-lower]'); if (l) act(null, () => R.update(ref('players/' + l.dataset.lower), { hand: false }));
   const ub = e.target.closest('[data-unblock]'); if (ub) act(null, () => R.remove(ref('block/' + ub.dataset.unblock)), 'They can come in after you press "Update class list".');
 });
@@ -213,25 +232,82 @@ function alertNew(n, c) {
 }
 $('#notifyBtn').onclick = async () => { try { const p = await Notification.requestPermission(); toast(p === 'granted' ? 'Alerts on.' : 'Alerts are blocked in this browser.'); } catch (e) { toast('This browser has no alerts.'); } };
 $$('[data-cf]').forEach(b => b.onclick = () => { CF = b.dataset.cf; $$('[data-cf]').forEach(x => x.setAttribute('aria-selected', String(x === b))); drawChits(); });
+const OPENED = new Set();
+function openChit(k) { OPENED.add(k); R.update(ref('chits/' + k), { seen: true, sAt: TS() }).catch(e => toast('Could not open: ' + (e.code || e.message), 'bad')); }
+document.addEventListener('keydown', e => { const o = e.target.closest && e.target.closest('[data-open]'); if (o && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openChit(o.dataset.open); } });
 function drawChits() {
   const all = flat(CHITS), open = all.filter(c => !c.done);
   $('#chitBadge').hidden = !open.length; $('#chitBadge').textContent = open.length;
   document.title = (open.length ? `(${open.length}) ` : '') + 'Virtual Class Desk';
   const l = CF === 'open' ? open : CF === 'done' ? all.filter(c => c.done) : all;
   $('#inbox').innerHTML = l.length ? l.map(c => {
-    const w = who(c.uid);
-    return `<div class="chit${c.done ? ' answered' : ' new'}"><div class="who"><span><b>${esc(w.name)}</b> ${esc(w.code)} · ${seatName(c.seat)}</span><span>${fmtT(c.at)}</span></div>
+    const w = who(c.uid), key = esc(c.uid) + '/' + esc(c.id);
+    if (!c.seen && !c.done) return `<div class="chit sealed" data-open="${key}" role="button" tabindex="0" aria-label="Open the chit from ${esc(w.name)}">
+      <div class="env"><span class="seal">EICT</span></div><div><b>${esc(w.name)}</b> <span class="muted">${esc(w.code)} · ${seatName(c.seat)} · ${fmtT(c.at)}</span><br><span class="small muted">A sealed chit — tap to open</span></div></div>`;
+    return `<div class="chit${c.rej ? ' rejected' : c.done ? ' answered' : ' new'}${OPENED.has(c.uid + '/' + c.id) ? ' unfold' : ''}"><div class="who"><span><b>${esc(w.name)}</b> ${esc(w.code)} · ${seatName(c.seat)}</span><span>${fmtT(c.at)}</span></div>
+      ${c.rej ? `<p class="small" style="color:#ff8a98;margin:0">Set aside${c.rr ? ': ' + esc(c.rr) : ''}</p>` : ''}
       <p class="q">${esc(c.q)}</p>
       ${c.reply ? `<p class="a"><b>Your reply:</b> ${esc(c.reply)}</p>` : ''}
       <textarea data-reply-box="${esc(c.uid)}/${esc(c.id)}" maxlength="1000" placeholder="Reply — only ${esc(w.name.split(' ')[0] || 'they')} will see it">${c.reply ? esc(c.reply) : ''}</textarea>
-      <div class="btns" style="margin:0"><button class="btn sm primary" data-reply="${esc(c.uid)}/${esc(c.id)}">${c.reply ? 'Update reply' : 'Send reply'}</button>${c.done ? '' : `<button class="btn sm" data-done="${esc(c.uid)}/${esc(c.id)}">Mark answered (in class)</button>`}</div></div>`;
+      <div class="btns" style="margin:0"><button class="btn sm primary" data-reply="${esc(c.uid)}/${esc(c.id)}">${c.reply ? 'Update reply' : 'Send reply'}</button>${c.done ? '' : `<button class="btn sm" data-done="${esc(c.uid)}/${esc(c.id)}">Mark answered (in class)</button><button class="btn sm danger" data-rej="${esc(c.uid)}/${esc(c.id)}">Decline</button>`}</div></div>`;
   }).join('') : '<p class="muted">Nothing here.</p>';
 }
 document.addEventListener('click', e => {
   const r = e.target.closest('[data-reply]');
   if (r) { const k = r.dataset.reply, t = $(`[data-reply-box="${CSS.escape(k)}"]`).value.trim(); if (!t) return toast('Write the reply first.'); act(r, () => R.update(ref('chits/' + k), { reply: t, rAt: TS(), done: true }), 'Reply sent.'); }
   const d = e.target.closest('[data-done]'); if (d) act(d, () => R.update(ref('chits/' + d.dataset.done), { done: true }));
+  const o = e.target.closest('[data-open]'); if (o) openChit(o.dataset.open);
+  const x = e.target.closest('[data-rej]');
+  if (x) { const why = prompt('Decline this chit? The student sees it was set aside. Reason (optional):', 'Not about the lesson'); if (why === null) return;
+    act(x, () => R.update(ref('chits/' + x.dataset.rej), { rej: true, rr: why.trim().slice(0, 200), done: true, sAt: TS() }), 'Declined.'); }
 });
+
+/* =========================================================
+   chat & discipline
+   ========================================================= */
+async function logDisc(uid, what, note) {
+  const w = who(uid);
+  await R.push(ref('discipline/' + (ST.session || 'none')), { u: uid, n: w.name || '', c: w.code || '', what, note: (note || '').slice(0, 200), at: TS() });
+}
+function drawChatSess() {
+  const keys = new Set([...Object.keys(DISC), ...(ST.session ? [ST.session] : [])]);
+  const cur = $('#chatSess').value || ST.session || [...keys].sort().pop() || '';
+  $('#chatSess').innerHTML = [...keys].sort().reverse().map(x => `<option value="${esc(x)}">${esc(x.replace(/^(\d{4}-\d\d-\d\d)-(\d\d)-(\d\d)$/, '$1 $2:$3'))}${x === ST.session ? ' (now)' : ''}</option>`).join('') || '<option value="">No classes yet</option>';
+  if (keys.has(cur)) $('#chatSess').value = cur;
+  watchChat($('#chatSess').value);
+}
+$('#chatSess').onchange = () => { watchChat($('#chatSess').value); drawDisc(); };
+function watchChat(sess) {
+  if (sess === CHAT_SESS) return; CHAT_SESS = sess;
+  if (chatOff) chatOff(); CHATS = {};
+  if (!sess) { drawChatAll(); return; }
+  chatOff = R.onValue(ref('chat/' + sess), s => { const before = Object.keys(CHATS).length; CHATS = s.val() || {}; drawChatAll(Object.keys(CHATS).length > before); });
+}
+let chatSeenDesk = 0;
+function drawChatAll(grew) {
+  const l = Object.entries(CHATS).sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
+  $('#chatCount').textContent = l.length ? l.length + ' messages' : '';
+  $('#chatAll').innerHTML = l.map(([id, m]) => { const w = m.sir ? { name: 'Sir', code: '' } : who(m.u);
+    return `<div class="dmsg${m.sir ? ' sir' : ''}"><b>${esc(w.name)} <small>${esc(w.code)}${m.n && !m.sir && m.n !== w.name ? ' · as "' + esc(m.n) + '"' : ''}</small></b>
+      <div class="acts"><small>${fmtT(m.at)}</small>${m.sir ? '' : `<button data-cmute="${esc(m.u)}" title="Mute this student's chat for 10 minutes">Mute</button>`}<button data-cdel="${esc(id)}" title="Delete this message">✕</button></div><span>${esc(m.t)}</span></div>`; }).join('') || '<p class="muted small">No messages in this class.</p>';
+  const box = $('#chatAll'); box.scrollTop = box.scrollHeight;
+  const onTab = !$('[data-pane="chat"]').hidden, newest = Math.max(0, ...l.map(([, m]) => m.at || 0));
+  if (onTab) chatSeenDesk = newest;
+  const unread = l.filter(([, m]) => (m.at || 0) > chatSeenDesk && !m.sir).length;
+  $('#chatBadge').hidden = !unread; $('#chatBadge').textContent = unread > 9 ? '9+' : unread;
+}
+function drawDisc() {
+  const l = Object.values(DISC[$('#chatSess').value] || {}).sort((a, b) => (b.at || 0) - (a.at || 0));
+  $('#discList').innerHTML = l.length ? l.map(d => `<div class="disc"><b>${esc(d.n || '?')}</b> <span class="muted">${esc(d.c || '')} · ${fmtT(d.at)}</span><br>${esc(d.what)}${d.note ? ' — <i>' + esc(d.note) + '</i>' : ''}</div>`).join('') : '<p class="muted">Nothing recorded.</p>';
+}
+document.addEventListener('click', e => {
+  const d = e.target.closest('[data-cdel]'); if (d && confirm('Delete this message for everyone?')) act(null, () => R.remove(ref(`chat/${CHAT_SESS}/${d.dataset.cdel}`)), 'Deleted.');
+  const m = e.target.closest('[data-cmute]');
+  if (m) { const uid = m.dataset.cmute; act(null, async () => { await R.update(ref('sanctions/' + uid), { mute: Date.now() + 10 * 60000 }); await logDisc(uid, 'Chat muted for 10 minutes', 'from the chat'); }, 'Muted for 10 minutes.'); }
+});
+$('#sirSend').onclick = e => act(e.target, async () => { const t = $('#sirSay').value.trim(); if (!t) stop('Write the message first.'); if (!ST.session) stop('Open the classroom first.');
+  await R.push(ref('chat/' + ST.session), { u: U.uid, n: 'Sir', sir: true, t: t.slice(0, 300), at: TS() }); $('#sirSay').value = ''; });
+$('#sirSay').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#sirSend').click(); } });
 
 /* =========================================================
    attendance

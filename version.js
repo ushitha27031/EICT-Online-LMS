@@ -9,7 +9,7 @@
    Claude bumps V, DATE and NOTE with every update.
    ============================================================ */
 (function () {
-  var V = '5.2.0', DATE = '2026-11-27', NOTE = 'Admin → Students: change a student\u2019s class or medium (e.g. English → Sinhala medium) from a dropdown.';
+  var V = '5.4.0', DATE = '2026-12-01', NOTE = 'Virtual classroom: make your own look (clothes, hair, skin, face, glasses, height, build), class chat, paper-plane chits sir can open or decline, warn / mute / move to back with a record for sir, a computer lab with a PC on every desk (HTML, Python, Notepad, Calculator, Paint), and an easy More menu on phones.';
   window.EICT_VERSION = V;
   var me = document.currentScript && document.currentScript.src;
   var day = new Date(DATE + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
