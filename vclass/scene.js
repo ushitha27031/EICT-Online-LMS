@@ -133,6 +133,21 @@ function quotePoster(ctx, w, h) {
   ['1  0  1  1', 'NEVER', 'STOP', 'LEARNING'].forEach((t, i) => ctx.fillText(t, w / 2, 170 + i * 120));
   ctx.font = '500 30px "IBM Plex Sans", system-ui'; ctx.fillText('— EICT Online', w / 2, h - 60);
 }
+function binaryPoster(ctx, w, h) {
+  ctx.fillStyle = '#0f2744'; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#4fd1ff'; ctx.font = '700 54px "Chakra Petch", system-ui'; ctx.textAlign = 'center'; ctx.fillText('NUMBER SYSTEMS', w / 2, 80);
+  ctx.font = '600 30px "IBM Plex Mono", monospace'; ctx.fillStyle = '#9fb3c8';
+  ['DEC', 'BIN', 'HEX'].forEach((t, i) => ctx.fillText(t, 130 + i * 170, 150));
+  for (let n = 0; n < 16; n++) { const y = 200 + n * 46; ctx.fillStyle = n % 2 ? '#13325a' : '#0f2744'; ctx.fillRect(40, y - 32, w - 80, 46);
+    ctx.fillStyle = '#fff'; ctx.fillText(String(n), 130, y); ctx.fillStyle = '#7cf29a'; ctx.fillText(n.toString(2).padStart(4, '0'), 300, y); ctx.fillStyle = '#ffd166'; ctx.fillText(n.toString(16).toUpperCase(), 470, y); }
+}
+function pythonPoster(ctx, w, h) {
+  const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#1b3b6f'); g.addColorStop(1, '#0d1b33'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#ffd43b'; ctx.font = '700 60px "Chakra Petch", system-ui'; ctx.textAlign = 'left'; ctx.fillText('Python', 50, 90);
+  ctx.fillStyle = '#4b8bbe'; ctx.fillText('basics', 290, 90);
+  const L = [['# variables', '#6a9955'], ['marks = 75', '#e6edf3'], ['', ''], ['# if / else', '#6a9955'], ['if marks >= 75:', '#c586c0'], ['    print("A")', '#e6edf3'], ['else:', '#c586c0'], ['    print("keep going")', '#e6edf3'], ['', ''], ['# loop', '#6a9955'], ['for i in range(5):', '#c586c0'], ['    print(i * i)', '#e6edf3'], ['', ''], ['# function', '#6a9955'], ['def add(a, b):', '#c586c0'], ['    return a + b', '#e6edf3']];
+  ctx.font = '500 30px "IBM Plex Mono", monospace'; L.forEach(([t, c], i) => { ctx.fillStyle = c; ctx.fillText(t, 50, 160 + i * 44); });
+}
 function noticeBoard(ctx, w, h) {
   ctx.fillStyle = '#b98a5a'; ctx.fillRect(0, 0, w, h);
   for (let i = 0; i < 4000; i++) { ctx.fillStyle = `rgba(${rnd() < 0.5 ? '90,60,30' : '230,190,140'},.25)`; ctx.fillRect(rnd() * w, rnd() * h, 2, 2); }
@@ -195,19 +210,23 @@ export async function createClassroom(host, opt = {}) {
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.42;
+  scene.environmentIntensity = hi ? 0.3 : 0.45;
 
   const camera = new THREE.PerspectiveCamera(58, 1, 0.05, 80);
   camera.position.set(0, 2.4, 7.5);
 
   /* ---------- light ---------- */
-  scene.add(new THREE.HemisphereLight('#eaf4ff', '#a3876a', 0.55));
-  const sun = new THREE.DirectionalLight('#fff0d4', 3.2);
+  scene.add(new THREE.HemisphereLight('#eef6ff', '#b08d68', hi ? 0.42 : 0.95));
+  const sun = new THREE.DirectionalLight('#ffe9c4', hi ? 4.6 : 3.2);
   sun.position.set(-15, 8.5, -3); sun.target.position.set(1, 0, 0.5);
   sun.castShadow = hi; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
   Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 40 });
   scene.add(sun, sun.target);
-  const ceilingFill = new THREE.DirectionalLight('#f4f7ff', 0.65); ceilingFill.position.set(0.5, 10, 2); scene.add(ceilingFill);
+  /* the ceiling lights: soft shadows straight down, so desks, chairs and people sit on the floor */
+  const ceilingFill = new THREE.DirectionalLight('#f4f7ff', hi ? 1.9 : 0.65); ceilingFill.position.set(1.2, 10, 2.5); ceilingFill.target.position.set(0, 0, 0);
+  if (hi) { ceilingFill.castShadow = true; ceilingFill.shadow.mapSize.set(2048, 2048); ceilingFill.shadow.radius = 6; ceilingFill.shadow.bias = -0.0005; ceilingFill.shadow.normalBias = 0.03;
+    Object.assign(ceilingFill.shadow.camera, { left: -8, right: 8, top: 10, bottom: -10, near: 1, far: 14 }); }
+  scene.add(ceilingFill, ceilingFill.target);
   const boardGlow = new THREE.PointLight('#9ad8ff', 1.2, 7, 2); boardGlow.position.set(0, 1.9, -8.2); scene.add(boardGlow);
 
   /* ---------- materials ---------- */
@@ -219,10 +238,13 @@ export async function createClassroom(host, opt = {}) {
     seat: canvasTex(128, 128, (c, w, h) => fabric(c, w, h, '#2f4d6b'), { repeat: [2, 2] }),
   };
   const MAT = {
-    floor: new THREE.MeshStandardMaterial({ map: T.floor, roughness: 0.5, metalness: 0, envMapIntensity: 0.8 }),
+    floor: new THREE.MeshStandardMaterial({ map: T.floor, roughness: 0.5, metalness: 0, envMapIntensity: hi ? 0.55 : 0.8 }),
     wall: new THREE.MeshStandardMaterial({ map: T.wall, roughness: 0.95 }),
     front: new THREE.MeshStandardMaterial({ color: '#e3ecf1', roughness: 0.92 }),
-    ceil: new THREE.MeshStandardMaterial({ color: '#f6f6f3', roughness: 1 }),
+    ceil: new THREE.MeshStandardMaterial({ color: '#f6f6f3', roughness: 1, emissive: '#e8e6df', emissiveIntensity: 0.28 }),
+    curtain: new THREE.MeshStandardMaterial({ color: '#2f6f8f', roughness: 0.95, side: THREE.DoubleSide }),
+    fan: new THREE.MeshStandardMaterial({ color: '#efece6', roughness: 0.5 }),
+    accent: new THREE.MeshStandardMaterial({ color: '#1f3d63', roughness: 0.9 }),
     panel: new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#fffaf0', emissiveIntensity: 1.6, roughness: 0.4 }),
     wood: new THREE.MeshStandardMaterial({ map: T.oak, roughness: 0.48, metalness: 0 }),
     woodDark: new THREE.MeshStandardMaterial({ color: '#6d4a2f', roughness: 0.55 }),
@@ -302,10 +324,13 @@ export async function createClassroom(host, opt = {}) {
     scene.add(g);
     /* the sign above it */
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.42), new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false, map: canvasTex(1280, 168, (c, w, h) => {
-      c.fillStyle = '#12355b'; c.font = '700 110px "Chakra Petch", system-ui'; c.textAlign = 'center'; c.fillText('EICT', w * 0.33, 125);
+      c.fillStyle = '#ffffff'; c.font = '700 110px "Chakra Petch", system-ui'; c.textAlign = 'center'; c.fillText('EICT', w * 0.33, 125);
       c.fillStyle = '#0ea5e9'; c.fillText('ONLINE', w * 0.68, 125);
     }) }));
-    sign.position.set(0, BOARD.y + BOARD.h / 2 + 0.38, -D / 2 + 0.02); scene.add(sign);
+    sign.scale.setScalar(0.5); sign.position.set(0, BOARD.y + BOARD.h / 2 + 0.15, -D / 2 + 0.02); scene.add(sign);
+    /* a deep blue feature wall behind the board, so the screen stands out */
+    const acc = new THREE.Mesh(new THREE.PlaneGeometry(BOARD.w + 2.2, H - 0.25), MAT.accent); acc.position.set(0, (H - 0.25) / 2 + 0.25, -D / 2 + 0.008); acc.receiveShadow = true; scene.add(acc);
+    const accTrim = new THREE.Mesh(new THREE.BoxGeometry(BOARD.w + 2.3, 0.05, 0.03), MAT.woodDark); accTrim.position.set(0, 0.25, -D / 2 + 0.02); scene.add(accTrim);
     /* speakers either side */
     for (const sx of [-1, 1]) { const sp = new THREE.Mesh(new RoundedBoxGeometry(0.22, 0.42, 0.18, 3, 0.03), MAT.bezel); sp.position.set(sx * (BOARD.w / 2 + 0.55), 2.65, -D / 2 + 0.12); sp.castShadow = true; scene.add(sp); }
   }
@@ -360,10 +385,21 @@ export async function createClassroom(host, opt = {}) {
   let lab = null, labOn = false, screens = null;
   function buildLab() {
     const g = new THREE.Group(); g.visible = false; scene.add(g);
-    const scrTex = canvasTex(512, 320, (c, w, h) => { const gr = c.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#0b1d3a'); gr.addColorStop(1, '#0ea5e9'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
-      const ic = ['#e44d26', '#3776ab', '#fdf6d8', '#334155', '#fde68a']; ic.forEach((col, i) => { c.fillStyle = col; c.fillRect(24, 22 + i * 52, 34, 34); });
-      c.fillStyle = 'rgba(255,255,255,.25)'; c.font = '700 64px "Chakra Petch", system-ui'; c.textAlign = 'right'; c.fillText('EICT', w - 24, h - 60);
-      c.fillStyle = 'rgba(15,23,42,.92)'; c.fillRect(0, h - 26, w, 26); c.fillStyle = '#fff'; c.font = '500 16px system-ui'; c.fillText('Lab', w - 12, h - 8); });
+    /* every screen shows the lab desktop with an editor open: code on the left, the result on the right */
+    const scrTex = canvasTex(640, 400, (c, w, h) => {
+      const gr = c.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#0b1d3a'); gr.addColorStop(1, '#0e7fb8'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
+      c.fillStyle = '#0d1117'; c.fillRect(18, 16, w - 36, h - 58); c.fillStyle = '#1f2937'; c.fillRect(18, 16, w - 36, 26);
+      ['#ff5f57', '#febc2e', '#28c840'].forEach((col, i) => { c.fillStyle = col; c.beginPath(); c.arc(34 + i * 18, 29, 5, 0, 7); c.fill(); });
+      c.fillStyle = '#9ca3af'; c.font = '500 14px monospace'; c.fillText('main.py — Python', 100, 34);
+      const L = [['def ', '#c586c0', 'greet(name):', '#dcdcaa'], ['    print', '#4fc1ff', '("Hello", name)', '#ce9178'], ['', '', '', ''], ['for', '#c586c0', ' i in range(3):', '#e6edf3'], ['    greet', '#dcdcaa', '(i)', '#e6edf3'], ['', '', '', ''], ['# EICT lab', '#6a9955', '', ''], ['x', '#9cdcfe', ' = 6 * 7', '#b5cea8']];
+      c.font = '500 17px monospace'; L.forEach(([a, ca, b, cb], i) => { const y = 72 + i * 25; c.fillStyle = '#4b5563'; c.fillText(String(i + 1), 30, y); c.fillStyle = ca; c.fillText(a, 58, y); c.fillStyle = cb; c.fillText(b, 58 + c.measureText(a).width, y); });
+      c.fillStyle = '#111827'; c.fillRect(w * 0.6, 42, w * 0.4 - 18, h - 84); c.fillStyle = '#7cf29a'; c.font = '500 16px monospace';
+      ['Hello 0', 'Hello 1', 'Hello 2', '>>> 42'].forEach((t, i) => c.fillText(t, w * 0.6 + 14, 72 + i * 24));
+      c.fillStyle = 'rgba(15,23,42,.95)'; c.fillRect(0, h - 30, w, 30); ['#e44d26', '#3776ab', '#fdf6d8', '#fde68a'].forEach((col, i) => { c.fillStyle = col; c.fillRect(14 + i * 30, h - 24, 20, 18); });
+      c.fillStyle = '#fff'; c.font = '600 15px system-ui'; c.textAlign = 'right'; c.fillText('EICT Lab', w - 12, h - 10); });
+    const keyTex = canvasTex(512, 160, (c, w, h) => { c.fillStyle = '#20252d'; c.fillRect(0, 0, w, h);
+      const rows = [14, 14, 13, 12]; rows.forEach((n, r) => { const kw = (w - 20) / 14.5; for (let i = 0; i < n; i++) { c.fillStyle = '#3a414c'; c.fillRect(10 + i * kw + r * kw * 0.25, 8 + r * 30, kw - 4, 25); } });
+      c.fillStyle = '#3a414c'; c.fillRect(w * 0.27, 130, w * 0.42, 24); });
     const parts = new Map(), add = (mat, gg, m) => { const x = gg.clone().applyMatrix4(m); (parts.get(mat) || parts.set(mat, []).get(mat)).push(x.index ? x.toNonIndexed() : x); };
     const plastic = new THREE.MeshStandardMaterial({ color: '#1f2530', roughness: 0.45, metalness: 0.2 }), keysM = new THREE.MeshStandardMaterial({ color: '#2d3440', roughness: 0.6 });
     const bezel = new RoundedBoxGeometry(0.52, 0.33, 0.03, 2, 0.012), neck = new THREE.BoxGeometry(0.04, 0.14, 0.03), foot = new RoundedBoxGeometry(0.18, 0.012, 0.12, 2, 0.005);
@@ -378,6 +414,17 @@ export async function createClassroom(host, opt = {}) {
     });
     for (const [mat, list] of parts) { const m = new THREE.Mesh(mergeGeometries(list), mat); m.castShadow = hi; m.receiveShadow = true; g.add(m); }
     g.add(screens);
+    /* the keys on every keyboard */
+    const kg = new THREE.PlaneGeometry(0.34, 0.105); kg.rotateX(-Math.PI / 2);
+    const keys = new THREE.InstancedMesh(kg, new THREE.MeshStandardMaterial({ map: keyTex, roughness: 0.6 }), SEATS.length);
+    SEATS.forEach((s, i) => keys.setMatrixAt(i, M4(s.x + 0.03, 0.76 + 0.0185, s.deskZ + 0.1, -0.06, 0, 0)));
+    g.add(keys);
+    /* a soft glow from each screen onto the desk */
+    const glowG = new THREE.PlaneGeometry(0.7, 0.45); glowG.rotateX(-Math.PI / 2);
+    const glowT = canvasTex(64, 64, (c) => { const gr = c.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(80,180,255,.35)'); gr.addColorStop(1, 'rgba(80,180,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, 64, 64); });
+    const glow = new THREE.InstancedMesh(glowG, new THREE.MeshBasicMaterial({ map: glowT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }), SEATS.length);
+    SEATS.forEach((s, i) => glow.setMatrixAt(i, M4(s.x, 0.762, s.deskZ - 0.02)));
+    glow.renderOrder = 2; g.add(glow);
     return g;
   }
   function setLab(on) {
@@ -487,6 +534,63 @@ export async function createClassroom(host, opt = {}) {
   };
   plant(-6.4, -8.2, 1.15); plant(6.4, -8.2, 1.0); plant(-6.4, 8.3, 1.1); plant(-2.6, 8.4, 0.9);
 
+  /* posters either side of the board */
+  poster(canvasTex(640, 960, binaryPoster), 0.95, 1.42, -4.7, 1.75, -D / 2 + 0.05, 0);
+  poster(canvasTex(640, 900, pythonPoster), 0.95, 1.34, 5.3, 1.75, -D / 2 + 0.05, 0);
+
+  /* curtains, gathered at both sides of every window */
+  {
+    const folds = new THREE.PlaneGeometry(0.42, 2.35, 22, 1), p = folds.attributes.position;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setZ(i, Math.sin(x * 46) * 0.035 + Math.sin(x * 13) * 0.015); }
+    folds.computeVertexNormals();
+    const list = [], rodG = new THREE.CylinderGeometry(0.015, 0.015, 1, 10);
+    for (const o of WIN) for (const sd of [-1, 1]) {
+      const m = M4(-W / 2 + 0.16, (o.y0 + o.y1) / 2 + 0.12, o.z + sd * (o.w / 2 + 0.12), 0, Math.PI / 2, 0); list.push(folds.clone().applyMatrix4(m));
+    }
+    const cur = new THREE.Mesh(mergeGeometries(list), MAT.curtain); cur.castShadow = hi; cur.receiveShadow = true; scene.add(cur);
+    for (const o of WIN) { const rod = new THREE.Mesh(rodG, MAT.metal); rod.scale.y = o.w + 0.8; rod.rotation.x = Math.PI / 2; rod.position.set(-W / 2 + 0.16, o.y1 + 0.32, o.z); scene.add(rod); }
+  }
+
+  /* ceiling fans — they turn slowly all class */
+  const fans = [];
+  {
+    const blade = new RoundedBoxGeometry(0.62, 0.014, 0.12, 2, 0.006); blade.translate(0.4, 0, 0);
+    const rodG = new THREE.CylinderGeometry(0.016, 0.016, 0.42, 8), motorG = new THREE.CylinderGeometry(0.1, 0.12, 0.11, 24), capG = new THREE.SphereGeometry(0.05, 14, 10);
+    for (const [x, z] of [[-3.3, -3.6], [3.3, -3.6], [-3.3, 2.6], [3.3, 2.6]]) {
+      const g = new THREE.Group(); g.position.set(x, H, z); scene.add(g);
+      const rod = new THREE.Mesh(rodG, MAT.fan); rod.position.y = -0.21; g.add(rod);
+      const mo = new THREE.Mesh(motorG, MAT.fan); mo.position.y = -0.47; mo.castShadow = hi; g.add(mo);
+      const rot = new THREE.Group(); rot.position.y = -0.5; rot.rotation.y = rnd() * 6; g.add(rot);
+      for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(blade, MAT.fan); b.rotation.set(0, (i * Math.PI * 2) / 3, 0.1); b.castShadow = hi; rot.add(b); }
+      const cp = new THREE.Mesh(capG, MAT.fan); cp.position.y = -0.53; g.add(cp);
+      fans.push(rot);
+    }
+  }
+
+  /* soft contact shadows under desks and chairs (phones have no real shadows, so these matter most there) */
+  const blobTex = canvasTex(128, 128, (c, w) => { const g = c.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(20,14,8,0.6)'); g.addColorStop(0.5, 'rgba(20,14,8,0.28)'); g.addColorStop(1, 'rgba(20,14,8,0)'); c.fillStyle = g; c.fillRect(0, 0, w, w); });
+  const blobMat = new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, opacity: hi ? 0.75 : 0.85 });
+  const blobG = new THREE.PlaneGeometry(1, 1); blobG.rotateX(-Math.PI / 2);
+  {
+    const ib = new THREE.InstancedMesh(blobG, blobMat, SEATS.length * 2), sc = new THREE.Vector3(), q0 = new THREE.Quaternion();
+    SEATS.forEach((st, i) => {
+      ib.setMatrixAt(i * 2, new THREE.Matrix4().compose(new THREE.Vector3(st.x, 0.003, st.deskZ), q0, sc.set(1.3, 1, 0.8)));
+      ib.setMatrixAt(i * 2 + 1, new THREE.Matrix4().compose(new THREE.Vector3(st.x, 0.004, st.z + 0.03), q0, sc.set(0.7, 1, 0.65)));
+    });
+    ib.renderOrder = 1; scene.add(ib);
+  }
+
+  /* dust floating in the sunlight by the windows (big screens only) */
+  let dust = null;
+  if (hi) {
+    const N = 260, pos = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) { pos[i * 3] = -W / 2 + 0.3 + rnd() * 4.2; pos[i * 3 + 1] = 0.7 + rnd() * 1.9; pos[i * 3 + 2] = -7.5 + rnd() * 13; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const dot = canvasTex(32, 32, (c) => { const gr = c.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,248,225,1)'); gr.addColorStop(1, 'rgba(255,248,225,0)'); c.fillStyle = gr; c.fillRect(0, 0, 32, 32); });
+    dust = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.022, map: dot, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    scene.add(dust);
+  }
+
   /* ---------- floor marks that light up under a free chair you hover ---------- */
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.44, 40), new THREE.MeshBasicMaterial({ color: '#3fd99a', transparent: true, opacity: 0.85, toneMapped: false }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.01; ring.visible = false; scene.add(ring);
@@ -525,6 +629,7 @@ export async function createClassroom(host, opt = {}) {
     if (people.has(uid)) return people.get(uid);
     const a = p.lk ? fromLook(decodeLook(p.lk) || {}, p.n) : byId(p.av), obj = buildCharacter(THREE, a);
     obj.position.set(p.x || DOOR.x, 0, p.z || DOOR.z); obj.rotation.y = p.ry != null ? p.ry : Math.PI;
+    const foot = new THREE.Mesh(blobG, blobMat); foot.scale.set(0.62, 1, 0.5); foot.position.y = 0.006; foot.renderOrder = 1; obj.add(foot);
     scene.add(obj);
     const label = makeLabel(p.n || 'Student', mine, p.av === 't1');
     obj.userData.head.add(label);
@@ -566,7 +671,7 @@ export async function createClassroom(host, opt = {}) {
   function removePerson(uid) {
     const P = people.get(uid); if (!P) return;
     P.label.removeFromParent(); P.label.element.remove();
-    scene.remove(P.obj); people.delete(uid); refreshMarks();
+    scene.remove(P.obj); if (P.obj.userData.dispose) P.obj.userData.dispose(); people.delete(uid); refreshMarks();
   }
 
   /* the student at this computer */
@@ -833,6 +938,8 @@ export async function createClassroom(host, opt = {}) {
   }
   function loop() {
     const raw = clock.getDelta(), dt = Math.min(0.1, raw), mdt = Math.min(0.5, raw), t = clock.elapsedTime;   /* moving uses real time, so a slow computer still arrives on time */
+    for (const f of fans) f.rotation.y += dt * 4.2;
+    if (dust) { dust.position.y = Math.sin(t * 0.15) * 0.08; dust.rotation.y = Math.sin(t * 0.05) * 0.01; }
     /* me */
     if (me) {
       let moving = false;
@@ -916,7 +1023,7 @@ export function createPreview(canvas) {
   const tick = () => { const dt = clock.getDelta(), t = clock.elapsedTime; if (ch) { ch.rotation.y = Math.sin(t * 0.6) * 0.7; ch.userData.anim.update(dt, t); } renderer.render(scene, cam); raf = requestAnimationFrame(tick); };
   tick();
   return {
-    show(a) { if (ch) scene.remove(ch); ch = buildCharacter(THREE, a); scene.add(ch); },
+    show(a) { if (ch) { scene.remove(ch); if (ch.userData.dispose) ch.userData.dispose(); } ch = buildCharacter(THREE, a); scene.add(ch); },
     dispose() { cancelAnimationFrame(raf); renderer.dispose(); },
   };
 }
