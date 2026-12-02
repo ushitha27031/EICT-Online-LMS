@@ -44,6 +44,10 @@ vclass/
   scene.js              the 3D classroom, characters' movement, camera (laptops/desktops/tablets only)
   avatars.js            the 12 ready-made characters + the look maker (clothes, hair, skin, face, glasses, height, build)
   pc.js                 the computer-lab PC: HTML Studio, Python (Pyodide), Notepad, Calculator, Paint
+  campus.js             the campus in 3D: corridor, ICT Arcade, Mission Room, Hall of Fame
+  campusui.js           the campus screen: top bar, map, panels
+  campusdata.js         reads the study plan, Weekly MCQ, Power-Up, checkpoints and marks (writes nothing)
+  arcade.js             six ICT games: Binary Blaster, Gate Guru, Predict the Output, In the Right Order, Hex Colour Match, Subnet Sprint
   net.js                live classroom connection (Realtime Database)
   zoom.js               Zoom Meeting SDK embed (one client, 16:9, never stretched)
   tute.js               tute reader (cover → PDF pages, zoom, swipe)
@@ -123,6 +127,15 @@ The Logic Gate cover is already in the room. The PDF itself was not among the fi
    - **Chat & discipline** shows the class chat (delete a message, mute a student, write as Sir) and the record of every warning, mute, move and removal — for this class and earlier ones.
    - **Classroom layout → Computer lab** puts a PC on every desk. Students press **My PC** (phones too) for HTML Studio, Python, Notepad, Calculator and Paint. Their code stays on their own device. Switch back to **Lecture room** after the practical.
 4. Press **End class**. Everyone is sent out, chairs are freed, and lent pens go back to their owners. Attendance stays under **Attendance**, which can be downloaded as CSV.
+
+## 4b. The campus (open any time, class or no class)
+In the lobby, **🏫 Explore the campus** opens a corridor with four doors:
+- **Classroom** — only for lessons. The door says whether sir has opened it; walk through to join.
+- **ICT Arcade** — six quick syllabus games, tap-to-play on phones and laptops. Best scores stay on the student's device.
+- **Mission Room** — the study plan (this week's mission and every week's mark), the Weekly MCQ (Island Quest), the Power-Up and weekend paper, checkpoints (my date and countdown) and my coins and rank. Buttons open the real pages (Mission Control, Island Quest, Checkpoint Papers).
+- **Hall of Fame** — a red carpet to a velvet stage: number 1 on the leaderboard sits on the throne (as a gold statue), last week's Top 3 stand on the podium, the leaderboard is on the wall and every week's Top 3 hangs in a frame.
+The classroom also shows **last week's Top 3** on a small framed board on the right wall.
+The campus only *reads* what the site already keeps (marks, study plan, quest weeks, checkpoints), so it needs no new database rules. Marks appear as soon as sir publishes them.
 
 ## 5. Devices
 

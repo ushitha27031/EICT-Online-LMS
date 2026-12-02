@@ -16,6 +16,18 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
 
 ---
 
+**5.6.0** (2 Dec 2026) — Virtual Academy **campus** (open any time from the lobby, on phones too):
+- A corridor with doors. The **Classroom** door shows whether class is open.
+- **ICT Arcade**: Binary Blaster, Gate Guru, Predict the Output (Python), In the Right Order
+  (OSI, TCP/IP, SDLC…), Hex Colour Match, Subnet Sprint. Best scores kept on the device.
+- **Mission Room**: study plan wall, Weekly MCQ (Island Quest), Power-Up and weekend paper,
+  checkpoint date and countdown, my coins and rank — with buttons to the real pages.
+- **Hall of Fame**: red carpet and rope stands, a velvet stage, number 1 on a throne as a gold
+  statue, last week's Top 3 on a podium (gold, silver, bronze statues), the leaderboard, and a
+  frame for every week's Top 3.
+- The classroom has a small **Last week's Top 3** board.
+- No new database rules.
+
 **5.5.0** (2 Dec 2026) — Virtual classroom graphics:
 - **Characters** rebuilt: shaped bodies, smooth arms and legs, hands with fingers, a bigger face with real
   eyes (iris, pupil, sparkle), ears, brows, nose, blush and a smile; better hair; collars, buttons, pockets,
