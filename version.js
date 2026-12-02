@@ -9,7 +9,7 @@
    Claude bumps V, DATE and NOTE with every update.
    ============================================================ */
 (function () {
-  var V = '5.5.0', DATE = '2026-12-02', NOTE = 'Virtual classroom graphics: new softer characters (real eyes, hands, shaped bodies and clothes, better hair), richer portraits, ceiling fans, curtains, posters, a blue feature wall, softer shadows, sunlight dust, and code on every lab screen. Phones get a lighter version automatically.';
+  var V = '5.6.0', DATE = '2026-12-02', NOTE = 'Virtual Academy campus: a corridor with doors to the ICT Arcade (six syllabus games), the Mission Room (study plan, Weekly MCQ, Power-Up, checkpoints, my progress) and the Hall of Fame (red carpet, velvet stage, the throne for number 1, weekly Top 3). The classroom shows last week\'s Top 3.';
   window.EICT_VERSION = V;
   var me = document.currentScript && document.currentScript.src;
   var day = new Date(DATE + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });

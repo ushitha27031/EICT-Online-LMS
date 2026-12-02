@@ -148,6 +148,17 @@ function pythonPoster(ctx, w, h) {
   const L = [['# variables', '#6a9955'], ['marks = 75', '#e6edf3'], ['', ''], ['# if / else', '#6a9955'], ['if marks >= 75:', '#c586c0'], ['    print("A")', '#e6edf3'], ['else:', '#c586c0'], ['    print("keep going")', '#e6edf3'], ['', ''], ['# loop', '#6a9955'], ['for i in range(5):', '#c586c0'], ['    print(i * i)', '#e6edf3'], ['', ''], ['# function', '#6a9955'], ['def add(a, b):', '#c586c0'], ['    return a + b', '#e6edf3']];
   ctx.font = '500 30px "IBM Plex Mono", monospace'; L.forEach(([t, c], i) => { ctx.fillStyle = c; ctx.fillText(t, 50, 160 + i * 44); });
 }
+function drawTop3(c, w, h, wk) {
+  const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#2a0a12'); g.addColorStop(1, '#4a0f1f'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  c.fillStyle = '#ffd166'; c.font = '700 46px "Chakra Petch", system-ui'; c.textAlign = 'center'; c.fillText("LAST WEEK'S TOP 3", w / 2, 70);
+  c.fillStyle = '#f5d0d8'; c.font = '500 24px system-ui'; c.fillText(wk ? 'Week ' + String(wk.i + 1).padStart(2, '0') + ' · ' + String(wk.title || '').slice(0, 34) : 'Waiting for the marks', w / 2, 108);
+  const top = wk ? wk.top : [];
+  [['#ffd166', '1'], ['#e2e8f0', '2'], ['#e8a46a', '3']].forEach(([col, n], i) => { const r = top[i], y = 190 + i * 120;
+    c.fillStyle = col; c.beginPath(); c.arc(80, y - 12, 38, 0, 7); c.fill(); c.fillStyle = '#2a0a12'; c.font = '700 44px "Chakra Petch", system-ui'; c.fillText(n, 80, y + 4);
+    c.textAlign = 'left'; c.fillStyle = '#fff'; let s = 42; const nm = r ? r.name : '—'; c.font = `600 ${s}px system-ui`; while (c.measureText(nm).width > 360 && s > 18) { s -= 2; c.font = `600 ${s}px system-ui`; } c.fillText(nm, 140, y);
+    c.textAlign = 'right'; c.fillStyle = col; c.font = '700 44px "Chakra Petch", system-ui'; c.fillText(r ? r.mark + '%' : '', w - 40, y); c.textAlign = 'center'; });
+  c.fillStyle = '#f5d0d8'; c.font = '500 20px system-ui'; c.fillText('See every week in the Hall of Fame 🏆', w / 2, h - 26);
+}
 function noticeBoard(ctx, w, h) {
   ctx.fillStyle = '#b98a5a'; ctx.fillRect(0, 0, w, h);
   for (let i = 0; i < 4000; i++) { ctx.fillStyle = `rgba(${rnd() < 0.5 ? '90,60,30' : '230,190,140'},.25)`; ctx.fillRect(rnd() * w, rnd() * h, 2, 2); }
@@ -533,6 +544,12 @@ export async function createClassroom(host, opt = {}) {
     leaves.castShadow = true; g.add(leaves); scene.add(g);
   };
   plant(-6.4, -8.2, 1.15); plant(6.4, -8.2, 1.0); plant(-6.4, 8.3, 1.1); plant(-2.6, 8.4, 0.9);
+
+  /* last week's Top 3: a small framed board on the right wall */
+  const top3Tex = canvasTex(640, 560, (c, w, h) => drawTop3(c, w, h, null));
+  { const g = new THREE.Group(); g.position.set(W / 2 - 0.04, 1.75, 6.7); g.rotation.y = -Math.PI / 2; scene.add(g);
+    const f = new THREE.Mesh(new RoundedBoxGeometry(1.32, 1.18, 0.05, 2, 0.02), new THREE.MeshStandardMaterial({ color: '#c9a227', roughness: 0.3, metalness: 0.9 })); g.add(f);
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.05), new THREE.MeshBasicMaterial({ map: top3Tex, toneMapped: false })); p.position.z = 0.028; g.add(p); }
 
   /* posters either side of the board */
   poster(canvasTex(640, 960, binaryPoster), 0.95, 1.42, -4.7, 1.75, -D / 2 + 0.05, 0);
@@ -998,6 +1015,7 @@ export async function createClassroom(host, opt = {}) {
     screenOf(sid) { const s = seatById(sid); if (!s) return null; const v = new THREE.Vector3(s.x, 0.5, s.z).project(camera), r = el.getBoundingClientRect(); const x = (v.x + 1) / 2 * r.width + r.left, y = (1 - v.y) / 2 * r.height + r.top, h = v.z < 1 && pick(x, y); return { x, y, on: v.z < 1, clear: !!(h && h.seat === sid) }; },
     setMyHand(on) { if (me) setHand(me, on); },
     setOccupied(fn) { occupied = fn; refreshMarks(); },
+    setTop3(wk) { drawTop3(top3Tex.userData.canvas.getContext('2d'), 640, 560, wk); top3Tex.needsUpdate = true; },
     setBoard, boardRect, boardQuad, setHole, setLab, get lab() { return labOn; }, playChit, playPass, setDeskItems, view,
     get viewMode() { return camMode; },
     pause() { running = false; renderer.setAnimationLoop(null); },
@@ -1023,6 +1041,8 @@ export function createPreview(canvas) {
   const tick = () => { const dt = clock.getDelta(), t = clock.elapsedTime; if (ch) { ch.rotation.y = Math.sin(t * 0.6) * 0.7; ch.userData.anim.update(dt, t); } renderer.render(scene, cam); raf = requestAnimationFrame(tick); };
   tick();
   return {
+    pause() { cancelAnimationFrame(raf); raf = 0; },
+    resume() { if (!raf) raf = requestAnimationFrame(tick); },
     show(a) { if (ch) { scene.remove(ch); if (ch.userData.dispose) ch.userData.dispose(); } ch = buildCharacter(THREE, a); scene.add(ch); },
     dispose() { cancelAnimationFrame(raf); renderer.dispose(); },
   };

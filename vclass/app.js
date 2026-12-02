@@ -35,6 +35,7 @@ function deviceKind() {
 }
 
 /* ---------- state ---------- */
+let APP = null;
 let FB, auth, net, U = null, ALLOW = null, ST = {}, inRoom = false, DEV = 'desk', LAYOUT = 'board';
 let room = null, roomLoading = null, preview = null, AV = store.get('av', 'b1'), NAME = '';
 /* the student's own look: starts from a ready-made character, then any part can be changed */
@@ -58,7 +59,7 @@ async function boot() {
   const G = 'https://www.gstatic.com/firebasejs/11.0.2/firebase-';
   try {
     const [A, Au] = await Promise.all([import(G + 'app.js'), import(G + 'auth.js')]);
-    const app = A.initializeApp(cfg);
+    const app = A.initializeApp(cfg); APP = app;
     FB = Au; auth = Au.getAuth(app);
     const emu = window.VC_EMU;
     if (emu && emu.auth) Au.connectAuthEmulator(auth, emu.auth, { disableWarnings: true });
@@ -97,13 +98,19 @@ function startLobby() {
     return;
   }
   drawAvatars('all');
+  /* the class's state can only be read once sir lets me in; a student who waits in the lobby
+     before that is refused, so listen again the moment my place arrives */
+  let stateOff = null, stateDenied = false;
+  const watchState = () => { if (stateOff) stateOff(); stateDenied = false;
+    stateOff = net.on('state', v => { ST = v || {}; lobbyStatus(); if (inRoom) applyState(); }, () => { ST = {}; stateDenied = true; lobbyStatus(); }); };
   net.on('allow/' + U.uid, v => {
-    ALLOW = v;
+    const was = ALLOW; ALLOW = v;
+    if (v && (!was || stateDenied)) watchState();
     if (!NAME) { NAME = store.get('name', '') || (v && v.n ? String(v.n).split(/\s+/)[0] : ''); $('#dname').value = NAME; }
     if (!v && inRoom) { leaveRoom('Sir has closed your place in this class.'); }
     lobbyStatus();
   }, () => { ALLOW = null; lobbyStatus(); });
-  net.on('state', v => { ST = v || {}; lobbyStatus(); if (inRoom) applyState(); }, () => { ST = {}; lobbyStatus(); });
+  watchState();
   /* the live classroom can't be reached at all: say so instead of "Checking…" for ever */
   let seen = false;
   net.onConnected(c => { if (c) seen = true; });
@@ -128,6 +135,7 @@ function lobbyStatus() {
   $('#lTopic').textContent = ST.topic || '';
   const can = ok && open && $('#dname').value.trim().length >= 1;
   $('#enter').disabled = !can;
+  if (campus) campus.setClass(...classState());
   $('#lHint').textContent = !ok ? 'Sir adds your batch when the class starts. This page updates by itself — no need to reload.'
     : !open ? 'Sir hasn\'t opened the classroom yet. Wait here; the button wakes up when it opens.' : '';
 }
@@ -176,6 +184,37 @@ document.addEventListener('click', e => {
 });
 $('#dname').addEventListener('input', lobbyStatus);
 $('#enter').onclick = () => enterRoom();
+
+/* =========================================================
+   the campus: games, my programmes, the Hall of Fame
+   ========================================================= */
+let campus = null;
+const classState = () => {
+  if (IS_T) return [true, ST.open ? (ST.live ? 'Class is live' : 'Open') : 'Closed — you can still go in'];
+  const ok = !!ALLOW, open = !!ST.open;
+  return [ok && open, !open ? 'Closed right now' : !ok ? 'Not on today\'s list' : ST.live ? 'Class is live — walk in!' : 'Open now — walk in'];
+};
+$('#campusBtn').onclick = async () => {
+  if (!U) return;
+  const b = $('#campusBtn'); b.disabled = true;
+  if (preview) preview.pause && preview.pause();
+  try {
+    const m = await import('./campusui.js');
+    show('#campus');
+    campus = await m.openCampus({
+      app: APP, uid: U.uid, teacher: IS_T, batch: IS_T ? ((ST.batches || [])[0] || 'AL-27') : '',
+      look: myA(), quality: DEV === 'desk' ? 'high' : 'low', classState,
+      onLobby: () => { campus = null; show('#lobby'); if (preview && preview.resume) preview.resume(); },
+      onClassroom: () => {
+        const [can] = classState();
+        if (!can) { toast(IS_T ? 'Open the classroom from your desk first.' : 'The classroom is closed right now. Sir opens it before class.'); return; }
+        if (!$('#dname').value.trim()) { toast('Type your name in the lobby first.'); campus && campus.close(); return; }
+        campus && campus.close(); enterRoom();
+      },
+    });
+  } catch (e) { console.error(e); toast('The campus could not open. Check your internet.', 'bad'); show('#lobby'); }
+  b.disabled = false;
+};
 
 /* =========================================================
    the room
@@ -266,6 +305,7 @@ async function loadRoom() {
     room.setBoard(boardData());
     room.setLab(ST.mode === 'lab');
     paintItems();
+    top3();
     $('#viewBtn').hidden = false;
     return room;
   })();
@@ -362,6 +402,16 @@ function applyState() {
   if (net && net.uid) syncChat();
   if (room) room.setLab(lab);
   if (room) room.setBoard(boardData());
+}
+
+/* last week's Top 3, on a small board in the classroom */
+async function top3() {
+  try {
+    const d = await import('./campusdata.js'); await d.initData(APP);
+    const me = IS_T ? { batch: (ST.batches || [])[0] || 'AL-27' } : await d.loadMe(U.uid);
+    const fm = await d.loadFame(me.batch || (ST.batches || [])[0] || '');
+    if (room && room.setTop3) room.setTop3(fm.last);
+  } catch (e) {}
 }
 
 /* =========================================================
@@ -845,6 +895,7 @@ function ask(title, body, buttons) {
 }
 
 /* test hook, only on the local test copy that talks to the emulators */
+if (window.VC_EMU) window.__campus = () => campus;
 if (window.VC_EMU) window.__vc = { room: () => room, seat: () => mySeat, players: () => PLAYERS, layout: () => LAYOUT, choose: chooseSeat };
 
 boot();
