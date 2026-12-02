@@ -16,6 +16,17 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
 
 ---
 
+**5.5.0** (2 Dec 2026) — Virtual classroom graphics:
+- **Characters** rebuilt: shaped bodies, smooth arms and legs, hands with fingers, a bigger face with real
+  eyes (iris, pupil, sparkle), ears, brows, nose, blush and a smile; better hair; collars, buttons, pockets,
+  pleated skirts that drape when sitting; proper shoes. Each character is a few merged meshes, so a full
+  class still runs smoothly.
+- **Portraits** in the lobby match the new faces.
+- **Room**: turning ceiling fans, curtains, a deep blue wall behind the board, Number Systems and Python
+  posters, soft shadows under desks, chairs and people, dust in the sunlight.
+- **Computer lab**: every monitor shows code and its output, keyboards have keys, screens glow on the desk.
+- Laptops get the full look; phones and tablets get a lighter version automatically.
+
 **5.4.0** (1 Dec 2026) — Virtual classroom:
 - **Make your own look**: clothes (trousers, jeans, shorts, skirt, shirt, polo, hoodie, blouse, frock),
   colours, hair style and colour, skin colour, face shape, glasses or not, height and build.
