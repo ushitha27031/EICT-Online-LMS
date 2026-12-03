@@ -24,6 +24,11 @@
         MEETING_PASSCODE  the meeting passcode  from the dashboard)
       Optional, only if Zoom asks for an "OBF token" (see README):
         ZOOM_OAUTH        yes
+      For the Q&A Hall's AI sir (Claude), add:
+        ANTHROPIC_API_KEY your Claude API key (console.anthropic.com →
+                          API keys). It stays here, on the server.
+        QA_LIMIT          20      questions per student per day (optional)
+        QA_ON             yes     (no = switch the AI sir off)
 
    3. Deploy → New deployment → ⚙ → Web app
         Execute as:      Me
@@ -34,6 +39,10 @@
    4. Copy the Web app URL (…/exec) → Virtual class dashboard →
       Zoom → "Class server URL" → Save → Test.
 
+   After pasting a NEW version of this file: Deploy → Manage
+   deployments → ✏ (edit) → Version: New version → Deploy.
+   The URL stays the same.
+
    Nothing here is ever sent to a student except: a 2-hour Zoom
    join ticket for that one meeting, and the tute files you put in
    the "EICT Virtual Class Tutes" folder.
@@ -43,6 +52,8 @@ var API_KEY = 'AIzaSyBi5RuRaKiiu5vjF-12WZwgx5rBWJkvanM';      // the website's p
 var DB_URL  = 'https://eict-60955-default-rtdb.asia-southeast1.firebasedatabase.app';
 var FOLDER  = 'EICT Virtual Class Tutes';
 var MAX_MB  = 40;
+var PROJECT = 'eict-60955';                                  // Firestore project (student records)
+var QA_MODEL = 'claude-opus-5-5';                            // the AI behind the Q&A sir
 
 function P() { return PropertiesService.getScriptProperties(); }
 function dbUrl() { return P().getProperty('DB_URL') || DB_URL; }
@@ -92,6 +103,9 @@ function doPost(e) {
       return out({ ok: true, name: f.getName(), mime: f.getMimeType(), data: Utilities.base64Encode(f.getBlob().getBytes()) });
     }
 
+    /* the Q&A Hall: a student asks, the AI sir answers at the board (you can test it too) */
+    if (q.action === 'qa') return out(askSir(q, me, owner));
+
     /* ---------- you only ---------- */
     if (!owner) return out({ ok: false, error: 'owner' });
 
@@ -114,7 +128,8 @@ function doPost(e) {
       return out({ ok: true, sdk: !!(P().getProperty('ZOOM_SDK_KEY') && P().getProperty('ZOOM_SDK_SECRET')),
                    meeting: P().getProperty('MEETING_NUMBER') || '', hasPasscode: !!P().getProperty('MEETING_PASSCODE'),
                    obf: !!P().getProperty('ZOOM_REFRESH'), oauth: P().getProperty('ZOOM_OAUTH') === 'yes',
-                   folder: folder().getUrl() });
+                   folder: folder().getUrl(), qa: !!P().getProperty('ANTHROPIC_API_KEY'), qaOn: P().getProperty('QA_ON') !== 'no',
+                   qaLimit: qaLimit(), qaLog: P().getProperty('QA_SHEET') ? SpreadsheetApp.openById(P().getProperty('QA_SHEET')).getUrl() : '' });
     }
     if (q.action === 'zoomconnect') {
       if (P().getProperty('ZOOM_OAUTH') !== 'yes') return out({ ok: false, error: 'oauth-off' });
@@ -195,6 +210,117 @@ function zoomCallback(q) {
   var j = JSON.parse(r.getContentText());
   P().setProperty('ZOOM_REFRESH', j.refresh_token);
   return HtmlService.createHtmlOutput('<p style="font:16px sans-serif">Zoom is connected. You can close this tab.</p>');
+}
+
+/* ============================================================
+   The Q&A Hall's AI sir — Claude, through the Claude API.
+   The key never leaves this server. Only signed-in EICT students
+   (a student record with a number and a class) may ask, up to
+   QA_LIMIT questions a day each. Every question and the answer's
+   title go into a Google Sheet, "EICT Q&A log", for you to read.
+   ============================================================ */
+var QA_ITEM = { type: 'object', additionalProperties: false, required: ['shape', 'x', 'y', 'w', 'h', 'x2', 'y2', 'text', 'color'],
+  properties: { shape: { type: 'string', enum: ['box', 'circle', 'arrow', 'line', 'label'] },
+    x: { type: 'number' }, y: { type: 'number' }, w: { type: 'number' }, h: { type: 'number' }, x2: { type: 'number' }, y2: { type: 'number' },
+    text: { type: 'string' }, color: { type: 'string', enum: ['white', 'yellow', 'cyan', 'green', 'pink', 'orange'] } } };
+var QA_STEP = { type: 'object', additionalProperties: false, required: ['say', 'write', 'code', 'draw'],
+  properties: { say: { type: 'string' }, write: { type: 'array', items: { type: 'string' } }, code: { type: 'string' }, draw: { type: 'array', items: QA_ITEM } } };
+var QA_SCHEMA = { type: 'object', additionalProperties: false, required: ['title', 'steps', 'funny', 'recap'],
+  properties: { title: { type: 'string' }, steps: { type: 'array', items: QA_STEP }, funny: QA_STEP, recap: { type: 'string' } } };
+
+function sirPrompt(lang) {
+  return [
+    'You are "Sir", the friendly teacher of EICT Online\'s A/L ICT class in Sri Lanka (the Advanced Level ICT syllabus: data representation, logic gates and Boolean algebra, computer systems, operating systems, data communication and networking, systems analysis and design, databases and SQL, Python programming, web development, IoT, ICT in business and new trends).',
+    'You stand in front of the class at a big whiteboard and answer one student\'s question out loud, like a great teacher.',
+    '',
+    'Shape the answer as a short lesson at the board:',
+    '- 2 to 5 steps. In each step, "say" is what you speak: 2 to 4 short, warm, simple sentences in plain words. It is read aloud by a speech voice, so no markdown, no emojis and no symbols that sound odd when spoken.',
+    '- "write" is what you write on the board during that step: up to 4 short lines of about 40 characters at most (key words, definitions, formulas, truth-table rows such as "A B | Y").',
+    '- "code" is a short code snippet (8 lines at most) when code helps the student, otherwise an empty string.',
+    '- "draw" adds simple diagrams to the drawing area on the right of the board, on a 100 by 100 grid (x to the right, y down). Shapes: "box" (top-left x, y, size w, h, text inside), "circle" (centre x, y, radius w, text inside), "arrow" and "line" (from x, y to x2, y2, optional text), "label" (text at x, y). Set numbers a shape does not use to 0 and unused text to "". Keep every shape inside the grid with space between shapes, and keep text inside a shape to about 12 characters. Sketch what a teacher would: logic gates as labelled boxes joined by arrows, networks as boxes and lines, flowcharts, conversions, small tables made of boxes. Drawings stay on the board for the next steps, so add to them rather than repeating them. A step with nothing to draw has an empty "draw" list.',
+    '- "funny" is one last step: a short, kind, funny example from everyday Sri Lankan life (kottu, three-wheelers, cricket, tuition class, school, the family WhatsApp group...) that makes the idea stick, with a small doodle if it helps.',
+    '- "title" is the topic in a few words. "recap" is one sentence worth remembering.',
+    '',
+    'Be correct for the Sri Lankan A/L ICT syllabus and exam. If the question is unclear, answer its most likely meaning. If it is not about ICT or studies, kindly say so in one short step and suggest a good ICT question instead. Never ask for or repeat personal details.',
+    lang === 'si' ? 'Language: speak and write in Sinhala (සිංහල). Keep technical terms in English where Sri Lankan A/L classes do.'
+                  : 'Language: speak and write in simple English.'
+  ].join('\n');
+}
+function qaLimit() { return Math.max(1, parseInt(P().getProperty('QA_LIMIT') || '20', 10) || 20); }
+
+function askSir(q, me, owner) {
+  var key = P().getProperty('ANTHROPIC_API_KEY');
+  if (!key) return { ok: false, error: 'notset' };
+  if (!owner && P().getProperty('QA_ON') === 'no') return { ok: false, error: 'off' };
+  var question = String(q.question || '').replace(/\s+/g, ' ').trim().slice(0, 500);
+  if (question.length < 3) return { ok: false, error: 'empty' };
+  var who = owner ? { name: 'Sir (test)', code: '', batch: '' } : studentOf(me.uid, q.token);
+  if (!who) return { ok: false, error: 'student' };
+  var left = owner ? 99 : takeQuota(me.uid);
+  if (left < 0) return { ok: false, error: 'limit', limit: qaLimit() };
+  var lang = q.lang === 'si' ? 'si' : 'en';
+  var res = callClaude(key, question, lang);
+  if (!res.ok) { if (!owner) giveBack(me.uid); return res; }
+  try { logQa(who, me, question, lang, res.answer); } catch (x) {}
+  return { ok: true, answer: res.answer, left: left };
+}
+
+/* the student's own record, read with their own sign-in (the website's rules let them read only theirs) */
+function studentOf(uid, token) {
+  var r = UrlFetchApp.fetch('https://firestore.googleapis.com/v1/projects/' + PROJECT + '/databases/(default)/documents/students/' + encodeURIComponent(uid),
+    { headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) return null;
+  var f = JSON.parse(r.getContentText()).fields || {}, s = function (k) { return f[k] && f[k].stringValue || ''; };
+  if (!s('code') || !s('batch')) return null;
+  return { name: s('name'), code: s('code'), batch: s('batch') };
+}
+
+/* questions per student per day (Sri Lanka time) */
+function quotaKey(uid) { return 'qa_' + uid + '_' + Utilities.formatDate(new Date(), 'Asia/Colombo', 'yyyyMMdd'); }
+function takeQuota(uid) {
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    var c = CacheService.getScriptCache(), k = quotaKey(uid), n = parseInt(c.get(k) || '0', 10);
+    if (n >= qaLimit()) return -1;
+    c.put(k, String(n + 1), 26 * 3600);
+    return qaLimit() - n - 1;
+  } finally { lock.releaseLock(); }
+}
+function giveBack(uid) {
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try { var c = CacheService.getScriptCache(), k = quotaKey(uid), n = parseInt(c.get(k) || '0', 10); if (n > 0) c.put(k, String(n - 1), 26 * 3600); }
+  finally { lock.releaseLock(); }
+}
+
+function callClaude(key, question, lang) {
+  var body = {
+    model: QA_MODEL,
+    max_tokens: 8000,
+    system: sirPrompt(lang),
+    messages: [{ role: 'user', content: question }],
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: QA_SCHEMA } },   // a quick answer, always in the board's shape
+    fallbacks: 'default'                                                                    // if the model declines, the API retries on a fallback model
+  };
+  var r = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { 'x-api-key': key, 'anthropic-version': '2026-10-21', 'anthropic-beta': 'server-side-fallback-2026-07-01' },
+    payload: JSON.stringify(body)
+  });
+  var code = r.getResponseCode(), text = r.getContentText();
+  if (code === 429 || code === 529) return { ok: false, error: 'busy' };
+  if (code !== 200) return { ok: false, error: 'ai', detail: code + ' ' + text.slice(0, 300) };
+  var j = JSON.parse(text);
+  if (j.stop_reason === 'refusal') return { ok: false, error: 'refusal' };
+  if (j.stop_reason === 'max_tokens') return { ok: false, error: 'long' };
+  var t = (j.content || []).filter(function (b) { return b.type === 'text'; }).map(function (b) { return b.text; }).join('');
+  try { return { ok: true, answer: JSON.parse(t) }; } catch (x) { return { ok: false, error: 'ai', detail: 'unreadable answer' }; }
+}
+
+function logQa(who, me, question, lang, a) {
+  var id = P().getProperty('QA_SHEET'), ss = null;
+  if (id) { try { ss = SpreadsheetApp.openById(id); } catch (x) { ss = null; } }
+  if (!ss) { ss = SpreadsheetApp.create('EICT Q&A log'); P().setProperty('QA_SHEET', ss.getId()); ss.getSheets()[0].appendRow(['When', 'Student', 'Number', 'Class', 'Email', 'Language', 'Question', 'Answer title', 'Remember']); }
+  ss.getSheets()[0].appendRow([new Date(), who.name, who.code, who.batch, me.email, lang, question, a.title || '', a.recap || '']);
 }
 
 /* ---------- helpers ---------- */

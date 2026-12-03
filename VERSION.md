@@ -16,6 +16,22 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
 
 ---
 
+**5.7.0** (3 Dec 2026) — **Q&A Hall** and the **Hall of Fame fanfare**:
+- **Q&A Hall**, a new campus door: a half-circle amphitheatre, five rows rising from the front,
+  sir on a low stage with a chalkboard.
+- Students ask by typing or by speaking into the phone or laptop mic (English or Sinhala).
+- The AI sir (Claude, through the class server) walks to the board, writes the notes and draws
+  the diagram step by step, explains each step out loud, then tells a funny example and a recap.
+- Each student picks sir's voice and speed, or turns the voice off and reads the captions.
+- First come, first served: one question at a time, the queue shows who is next, and the next
+  turn starts by itself.
+- The server checks the student is approved, keeps a daily limit (20) and saves every question
+  in the Google Sheet "EICT Q&A log". The API key stays on the server.
+- **Hall of Fame**: walking in plays an award-ceremony fanfare for about 10 seconds, then stops.
+  🔊 turns it off.
+- **Needs:** republish the Realtime Database rules (new `qa` part); add `ANTHROPIC_API_KEY` to
+  the class server and deploy a new version.
+
 **5.6.0** (2 Dec 2026) — Virtual Academy **campus** (open any time from the lobby, on phones too):
 - A corridor with doors. The **Classroom** door shows whether class is open.
 - **ICT Arcade**: Binary Blaster, Gate Guru, Predict the Output (Python), In the Right Order

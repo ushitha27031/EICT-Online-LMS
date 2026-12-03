@@ -9,7 +9,7 @@
    Claude bumps V, DATE and NOTE with every update.
    ============================================================ */
 (function () {
-  var V = '5.6.0', DATE = '2026-12-02', NOTE = 'Virtual Academy campus: a corridor with doors to the ICT Arcade (six syllabus games), the Mission Room (study plan, Weekly MCQ, Power-Up, checkpoints, my progress) and the Hall of Fame (red carpet, velvet stage, the throne for number 1, weekly Top 3). The classroom shows last week\'s Top 3.';
+  var V = '5.7.0', DATE = '2026-12-03', NOTE = 'Q&A Hall: a half-circle amphitheatre where students ask sir anything (type or speak). The AI sir writes and draws the answer on the board, explains it in the voice each student picks, adds a funny example; first come, first served. The Hall of Fame now plays a 10-second award fanfare.';
   window.EICT_VERSION = V;
   var me = document.currentScript && document.currentScript.src;
   var day = new Date(DATE + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });

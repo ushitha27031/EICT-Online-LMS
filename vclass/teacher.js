@@ -94,6 +94,7 @@ async function start() {
   R.onValue(ref('chits'), s => { const v = s.val() || {}; newChits(v); CHITS = v; drawChits(); });
   R.onValue(ref('log'), s => { LOG = s.val() || {}; drawSessions(); });
   R.onValue(ref('att'), s => { ATT = s.val() || {}; drawSessions(); });
+  watchQA();
   R.onValue(ref('sanctions'), s => { SAN = s.val() || {}; drawLive(); });
   R.onValue(ref('discipline'), s => { DISC = s.val() || {}; drawChatSess(); drawDisc(); });
 }
@@ -380,7 +381,19 @@ $('#zSave').onclick = e => act(e.target, async () => {
   if (url && !/^https:\/\/([a-z0-9-]+\.)*zoom\.us\//i.test(url)) stop('That does not look like a Zoom link.');
   if (server && !/^https:\/\/script\.google(usercontent)?\.com\//.test(server)) stop('The class server URL should start with https://script.google.com/');
   await R.update(ref('state'), { zoomUrl: url || null, server: server || null, embed: $('#zEmbed').checked });
+  await R.update(R.ref(db, 'qa/main/cfg'), { server: server || null });       /* the Q&A Hall reaches the same server */
 }, 'Saved.');
+/* the Q&A Hall */
+let QACFG = {};
+function watchQA() { R.onValue(R.ref(db, 'qa/main/cfg'), s => { QACFG = s.val() || {}; $('#qaOpen').checked = QACFG.open !== false; }, () => {}); }
+$('#qaOpen').onchange = e => act(null, () => R.update(R.ref(db, 'qa/main/cfg'), { open: e.target.checked, server: QACFG.server || ST.server || null }), e.target.checked ? 'The Q&A Hall is open.' : 'The Q&A Hall is closed.');
+$('#qaTest').onclick = e => act(e.target, async () => {
+  $('#qaMsg').textContent = 'Asking… (this can take up to a minute)';
+  const r = await post('qa', { question: $('#qaTestQ').value, lang: 'en' });
+  if (!r.ok) { $('#qaMsg').innerHTML = `<span class="bad">✗ ${esc(r.error === 'notset' ? 'No ANTHROPIC_API_KEY on the class server yet.' : r.error + (r.detail ? ' — ' + r.detail : ''))}</span>`; return; }
+  const a = r.answer || {};
+  $('#qaMsg').innerHTML = `<span class="ok">✓ ${esc(a.title || '')}</span> — ${(a.steps || []).length} steps on the board, then a funny example: <i>${esc((a.funny || {}).say || '')}</i>`;
+}, 'The AI sir answered.');
 /* a YouTube link → the video id (or a channel's "whatever is live now") */
 function parseYT(t) {
   t = String(t || '').trim(); let m;
