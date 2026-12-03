@@ -4,6 +4,7 @@
    ============================================================ */
 import { initData, loadMe, loadFame, loadProgrammes, panel, famePanel, links } from './campusdata.js';
 import { openArcade, closeArcade, GAMES, bestOf } from './arcade.js';
+import { soundOn, setSound } from './sounds.js';
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const NAMES = { hall: ['Corridor', '🚪'], arcade: ['ICT Arcade', '🕹️'], mission: ['Mission Room', '🚀'], fame: ['Hall of Fame', '🏆'] };
@@ -13,7 +14,7 @@ export async function openCampus(ctx) {
   if (C) return C.api;
   const el = document.createElement('section'); el.id = 'campus'; el.className = 'campus'; el.setAttribute('aria-label', 'EICT campus');
   el.innerHTML = `<div class="c-stage"></div>
-    <header class="c-top"><button class="btn sm ghost c-back" type="button">← Lobby</button><b class="c-room"><span>🚪</span> Corridor</b><button class="btn sm c-mapb" type="button" aria-haspopup="dialog">🗺 Map</button></header>
+    <header class="c-top"><button class="btn sm ghost c-back" type="button">← Lobby</button><b class="c-room"><span>🚪</span> Corridor</b><span class="c-tr"><button class="btn sm c-snd" type="button" aria-pressed="true" title="Sound">🔊</button><button class="btn sm c-mapb" type="button" aria-haspopup="dialog">🗺 Map</button></span></header>
     <div class="c-hint">Loading the campus…</div>
     <aside class="c-drawer" aria-hidden="true"><div class="dr-head"><b class="c-dt"></b><button class="dr-x" type="button" aria-label="Close">✕</button></div><div class="c-body"></div></aside>
     <div class="c-map" hidden role="dialog" aria-label="Campus map"><div class="c-mapw"><div class="dr-head"><b>🗺 Campus map</b><button class="dr-x" type="button" aria-label="Close">✕</button></div><div class="c-mapbody"></div></div></div>`;
@@ -24,7 +25,7 @@ export async function openCampus(ctx) {
   const api = {
     setClass(open, txt) { last = [open, txt]; if (S.campus) S.campus.setClass(open, txt); },
     get open() { return !!C; },
-    close: () => close(),
+    close: quiet => close(quiet),
     get state() { return S; },
   };
   C = { el, S, api };
@@ -56,7 +57,7 @@ export async function openCampus(ctx) {
   function drawMap() {
     const cp = S.campus; if (!cp) return;
     $('.c-mapbody').innerHTML = `<div class="c-rooms">${cp.rooms.map(r => `<button data-room="${r}" class="${r === cp.room ? 'on' : ''}"><i>${NAMES[r][1]}</i><b>${NAMES[r][0]}</b></button>`).join('')}
-      <button data-class><i>🎓</i><b>Classroom</b></button></div>
+      <button data-class><i>🎓</i><b>Classroom</b></button><button data-qa><i>🎤</i><b>Q&amp;A Hall</b></button></div>
       <h3>In the ${esc(NAMES[cp.room][0])}</h3><div class="c-list">${cp.stations().filter(s => s.kind !== 'door').map(s => `<button data-go="${esc(s.id)}"><i>${esc(s.icon || '•')}</i><b>${esc(s.label)}</b>${s.sub ? `<small>${esc(s.sub)}</small>` : ''}</button>`).join('') || '<p class="muted">Use the doors to visit the rooms.</p>'}</div>`;
   }
   $('.c-mapb').onclick = () => { drawMap(); $('.c-map').hidden = false; };
@@ -65,10 +66,13 @@ export async function openCampus(ctx) {
     if (r) { $('.c-map').hidden = true; S.campus.goRoom(r.dataset.room); }
     if (g) { $('.c-map').hidden = true; S.campus.go(g.dataset.go); }
     if (c) { $('.c-map').hidden = true; ctx.onClassroom && ctx.onClassroom(); }
+    if (e.target.closest('[data-qa]')) { $('.c-map').hidden = true; ctx.onQA && ctx.onQA(); }
   });
   $('.c-back').onclick = () => close();
+  const sndUi = () => { const on = soundOn(); $('.c-snd').textContent = on ? '🔊' : '🔇'; $('.c-snd').setAttribute('aria-pressed', String(on)); $('.c-snd').title = on ? 'Sound on — tap to mute' : 'Sound off — tap to turn on'; };
+  $('.c-snd').onclick = () => { setSound(!soundOn()); sndUi(); }; sndUi();
 
-  function close() { closeArcade(); if (S.campus) S.campus.dispose(); el.remove(); document.body.classList.remove('campus-on'); C = null; ctx.onLobby && ctx.onLobby(); }
+  function close(quiet) { closeArcade(); if (S.campus) S.campus.dispose(); el.remove(); document.body.classList.remove('campus-on'); C = null; if (!quiet) ctx.onLobby && ctx.onLobby(); }
 
   /* the 3D campus */
   try {
@@ -77,7 +81,7 @@ export async function openCampus(ctx) {
       quality: ctx.quality, look: ctx.look,
       onRoom: r => { $('.c-room').innerHTML = `<span>${NAMES[r][1]}</span> ${esc(NAMES[r][0])}`; closeDrawer();
         hint(r === 'hall' ? 'Tap a door to go in · tap the floor to walk' : r === 'arcade' ? 'Walk up to a game — or tap its name — to play' : r === 'mission' ? 'Your study plan, Weekly MCQ, Power-Up and checkpoints' : 'The leaderboard, the throne and every week\'s Top 3'); },
-      onStation, onClassroom: () => ctx.onClassroom && ctx.onClassroom(),
+      onStation, onClassroom: () => ctx.onClassroom && ctx.onClassroom(), onQA: () => ctx.onQA && ctx.onQA(),
     });
   } catch (e) { console.error(e); $('.c-hint').textContent = 'The campus could not load on this device. Check your internet and try again.'; $('.c-hint').classList.add('on'); }
   if (ctx.classState) api.setClass(...ctx.classState()); else if (last) api.setClass(...last);

@@ -86,6 +86,9 @@ Follow the steps at the top of `server/vclass.gs.txt`. These **Script properties
 | `MEETING_PASSCODE` | the meeting passcode, if it has one |
 | `ZOOM_OAUTH` | `yes`, only if you need the OBF token (see 3.4) |
 | `DB_URL` | optional; only if your database is not in Singapore |
+| `ANTHROPIC_API_KEY` | for the **Q&A Hall** AI sir — a Claude API key from console.anthropic.com. It stays on the server; the website never sees it |
+| `QA_LIMIT` | optional; questions per student per day (default `20`) |
+| `QA_ON` | optional; `no` turns the AI sir off at once |
 
 Once it is deployed, paste the `/exec` URL into **Sir's desk → Zoom → Class server URL**, press **Save**, then **Test the server**.
 
@@ -129,13 +132,28 @@ The Logic Gate cover is already in the room. The PDF itself was not among the fi
 4. Press **End class**. Everyone is sent out, chairs are freed, and lent pens go back to their owners. Attendance stays under **Attendance**, which can be downloaded as CSV.
 
 ## 4b. The campus (open any time, class or no class)
-In the lobby, **🏫 Explore the campus** opens a corridor with four doors:
+In the lobby, **🏫 Explore the campus** opens a corridor with five doors (the fifth, the **Q&A Hall**, is in 4c):
 - **Classroom** — only for lessons. The door says whether sir has opened it; walk through to join.
 - **ICT Arcade** — six quick syllabus games, tap-to-play on phones and laptops. Best scores stay on the student's device.
 - **Mission Room** — the study plan (this week's mission and every week's mark), the Weekly MCQ (Island Quest), the Power-Up and weekend paper, checkpoints (my date and countdown) and my coins and rank. Buttons open the real pages (Mission Control, Island Quest, Checkpoint Papers).
 - **Hall of Fame** — a red carpet to a velvet stage: number 1 on the leaderboard sits on the throne (as a gold statue), last week's Top 3 stand on the podium, the leaderboard is on the wall and every week's Top 3 hangs in a frame.
 The classroom also shows **last week's Top 3** on a small framed board on the right wall.
 The campus only *reads* what the site already keeps (marks, study plan, quest weeks, checkpoints), so it needs no new database rules. Marks appear as soon as sir publishes them.
+
+**Hall of Fame music.** Walking into the Hall of Fame plays a short award fanfare (timpani roll, trumpets, cymbal, a big final chord) for about 10 seconds, then it stops. It is made in the browser, so there is no music file to download and no one else's music. The 🔊 button at the top right turns it off (remembered on that device).
+
+## 4c. The Q&A Hall (ask sir anything)
+A fifth door in the campus (and **🎤 Q&A Hall** on the map). The hall is a **half-circle amphitheatre**: five rows rising from the front to the back, sir on a low stage with a big chalkboard.
+- Students sit from the front row (middle first) to the back. Tap a free seat to move.
+- **Ask** by typing, or tap 🎤 and say it (phone or laptop mic; English or Sinhala).
+- **First come, first served.** Hands go up in order; the queue shows who is next. One student at a time; when one answer ends, the next student's turn starts by itself.
+- Sir walks to the board and **writes the notes, draws the diagram** (boxes, arrows, circles, labels), talks through each step, ends with **a funny example** and a short recap. Everyone in the hall sees and hears the same answer.
+- **🔊 Voice**: each student picks the voice sir speaks with (from the voices on their device), the speed, or turns the voice off and reads the captions.
+- **📋 Board** zooms the camera onto the whole board; tap again to go back to your seat.
+
+**How it works.** The answer comes from Claude (Anthropic's AI) through the class server, which checks that the student is signed in and approved, keeps a daily limit, and saves every question and answer in a Google Sheet called **EICT Q&A log** in sir's Drive. The API key is only in the server's Script properties.
+
+**Set-up:** add `ANTHROPIC_API_KEY` to the Script properties (3.3), paste the new `server/vclass.gs.txt`, then **Deploy → Manage deployments → ✏️ → Version: New version → Deploy** (the URL stays the same). Republish the Realtime Database rules (they have a new `qa` part). On **Sir's desk → Zoom**, press **Save** once (the hall gets the server URL), tick **Q&A Hall open**, and press **Ask the AI sir** to test.
 
 ## 5. Devices
 

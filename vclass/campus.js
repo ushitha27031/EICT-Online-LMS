@@ -14,6 +14,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { buildCharacter, AVATARS } from './avatars.js';
 import { GAMES, bestOf } from './arcade.js';
+import { fanfare, stopFanfare } from './sounds.js';
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function canvasTex(w, h, draw, opt = {}) {
@@ -143,6 +144,7 @@ export async function createCampus(host, opt = {}) {
     box(0.02, 0.18, 19, MAT.trim, -2.99, 1.1, off, H.scene); box(0.02, 0.18, 19, MAT.trim, 2.99, 1.1, off, H.scene);
     const dClass = door(H, 'd-class', { x: -3, z: -2, ry: Math.PI / 2, to: 'classroom', label: 'Classroom', icon: '🎓', color: '#0ea5e9', sub: 'Checking…' });
     door(H, 'd-arcade', { x: -3, z: -9, ry: Math.PI / 2, to: 'arcade', label: 'ICT Arcade', icon: '🕹️', color: '#9333ea', sub: '6 games' });
+    door(H, 'd-qa', { x: -3, z: -12.7, ry: Math.PI / 2, to: 'qa', label: 'Q&A Hall', icon: '🎤', color: '#d97706', sub: 'Ask sir anything' });
     door(H, 'd-mission', { x: 3, z: -5, ry: -Math.PI / 2, to: 'mission', label: 'Mission Room', icon: '🚀', color: '#16a34a', sub: 'Study plan · MCQ · Checkpoints' });
     door(H, 'd-fame', { x: 0, z: -15, ry: 0, to: 'fame', label: 'Hall of Fame', icon: '🏆', color: '#b91c1c', wide: 2, sub: 'Leaderboard · Top 3', standOff: 1.3 });
     /* the welcome screen: last week's Top 3 */
@@ -455,6 +457,7 @@ export async function createCampus(host, opt = {}) {
     for (const k in rooms) if (k !== name) rooms[k].scene.traverse(o => { if (o.isCSS2DObject) o.element.style.display = 'none'; });
     for (const s of Object.values(R.st)) if (s.leaves) s.leaves.forEach(l => (l.piv.rotation.y = 0));
     path = null; onArrive = null; anim.set('idle');
+    if (name === 'fame') fanfare(); else stopFanfare();          /* the award fanfare as you walk onto the red carpet */
     opt.onRoom && opt.onRoom(name);
   }
   function fadeTo(fn) { fade.classList.add('on'); setTimeout(() => { fn(); setTimeout(() => fade.classList.remove('on'), 60); }, 320); }
@@ -465,6 +468,7 @@ export async function createCampus(host, opt = {}) {
       yaw = me.rotation.y;                      /* turn the camera to look at it too */
       if (s.kind === 'door') {
         if (s.to === 'classroom') { opt.onClassroom && opt.onClassroom(); return; }
+        if (s.to === 'qa') { opt.onQA && opt.onQA(); return; }
         busy = true; let t = 0; const lv = s.leaves;
         const open = dt => { t += dt; lv.forEach(l => (l.piv.rotation.y = -l.sgn * Math.min(1.35, t * 3.2))); return t < 0.45; };
         swings.push(open);
@@ -603,6 +607,6 @@ export async function createCampus(host, opt = {}) {
     refreshBest() { rooms.arcade.best.t.userData.draw(drawBest); },
     pause() { running = false; renderer.setAnimationLoop(null); },
     resume() { if (!running) { running = true; clock.getDelta(); renderer.setAnimationLoop(loop); } },
-    dispose() { renderer.setAnimationLoop(null); ro.disconnect(); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); renderer.dispose(); host.innerHTML = ''; },
+    dispose() { stopFanfare(); renderer.setAnimationLoop(null); ro.disconnect(); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); renderer.dispose(); host.innerHTML = ''; },
   };
 }

@@ -194,7 +194,20 @@ const classState = () => {
   const ok = !!ALLOW, open = !!ST.open;
   return [ok && open, !open ? 'Closed right now' : !ok ? 'Not on today\'s list' : ST.live ? 'Class is live — walk in!' : 'Open now — walk in'];
 };
-$('#campusBtn').onclick = async () => {
+$('#campusBtn').onclick = () => openCampus();
+async function openQA() {
+  if (campus) { campus.close(true); campus = null; }
+  show('#campus');
+  try {
+    const m = await import('./qaui.js');
+    /* the name classmates see: the one typed in the lobby, else the first name on my student record */
+    let name = $('#dname').value.trim() || NAME || store.get(IS_T ? 'tname' : 'name', '');
+    if (!name) { try { const d = await import('./campusdata.js'); await d.initData(APP); name = String((await d.loadMe(U.uid)).name || '').split(/\s+/)[0]; } catch (e) {} }
+    await m.openQA({ net, user: U, name: (name || (IS_T ? 'Sir' : 'Student')).slice(0, 24), av: IS_T ? 't1' : AV, lk: IS_T ? '' : encodeLook(LOOK),
+      quality: DEV === 'desk' ? 'high' : 'low', onBack: () => openCampus() });
+  } catch (e) { console.error(e); toast('The Q&A Hall could not open. Check your internet.', 'bad'); openCampus(); }
+}
+async function openCampus() {
   if (!U) return;
   const b = $('#campusBtn'); b.disabled = true;
   if (preview) preview.pause && preview.pause();
@@ -203,7 +216,7 @@ $('#campusBtn').onclick = async () => {
     show('#campus');
     campus = await m.openCampus({
       app: APP, uid: U.uid, teacher: IS_T, batch: IS_T ? ((ST.batches || [])[0] || 'AL-27') : '',
-      look: myA(), quality: DEV === 'desk' ? 'high' : 'low', classState,
+      look: myA(), quality: DEV === 'desk' ? 'high' : 'low', classState, onQA: () => openQA(),
       onLobby: () => { campus = null; show('#lobby'); if (preview && preview.resume) preview.resume(); },
       onClassroom: () => {
         const [can] = classState();
@@ -214,7 +227,7 @@ $('#campusBtn').onclick = async () => {
     });
   } catch (e) { console.error(e); toast('The campus could not open. Check your internet.', 'bad'); show('#lobby'); }
   b.disabled = false;
-};
+}
 
 /* =========================================================
    the room

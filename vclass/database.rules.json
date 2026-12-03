@@ -290,6 +290,134 @@
           ".write": "auth != null && auth.token.email == 'ushithasamudaya@gmail.com'"
         }
       }
+    },
+    "qa": {
+      "$room": {
+        ".read": "auth != null && auth.token.email == 'ushithasamudaya@gmail.com'",
+        ".write": "auth != null && auth.token.email == 'ushithasamudaya@gmail.com'",
+        "cfg": {
+          ".read": "auth != null",
+          ".write": "auth != null && auth.token.email == 'ushithasamudaya@gmail.com'"
+        },
+        "players": {
+          ".read": "auth != null",
+          "$uid": {
+            ".write": "auth != null && auth.uid == $uid",
+            ".validate": "newData.hasChildren(['n', 'av', 't'])",
+            "n": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24"
+            },
+            "av": {
+              ".validate": "newData.isString() && newData.val().length <= 8"
+            },
+            "lk": {
+              ".validate": "newData.isString() && newData.val().length <= 200"
+            },
+            "seat": {
+              ".validate": "newData.isString() && newData.val().length <= 8"
+            },
+            "asking": {
+              ".validate": "newData.isBoolean()"
+            },
+            "t": {
+              ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "seats": {
+          ".read": "auth != null",
+          "$seat": {
+            ".write": "auth != null && ((newData.exists() && newData.child('u').val() == auth.uid && (!data.exists() || data.child('u').val() == auth.uid || !root.child('qa/' + $room + '/players/' + data.child('u').val()).exists())) || (!newData.exists() && data.child('u').val() == auth.uid))",
+            ".validate": "$seat.matches(/^q[0-9]s[0-9]{1,2}$/) && newData.hasChildren(['u', 'at'])",
+            "u": {
+              ".validate": "newData.isString()"
+            },
+            "at": {
+              ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "queue": {
+          ".read": "auth != null",
+          "$uid": {
+            ".write": "auth != null && auth.uid == $uid",
+            ".validate": "newData.hasChildren(['n', 'q', 'at'])",
+            "n": {
+              ".validate": "newData.isString() && newData.val().length <= 24"
+            },
+            "q": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 500"
+            },
+            "lang": {
+              ".validate": "newData.val() == 'en' || newData.val() == 'si'"
+            },
+            "at": {
+              ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "turn": {
+          ".read": "auth != null",
+          ".write": "auth != null && (!data.exists() || data.child('u').val() == auth.uid || data.child('at').val() < now - 240000) && (!newData.exists() || newData.child('u').val() == auth.uid)",
+          ".validate": "newData.hasChildren(['u', 'n', 'q', 'at', 'phase'])",
+          "u": {
+            ".validate": "newData.isString()"
+          },
+          "n": {
+            ".validate": "newData.isString() && newData.val().length <= 24"
+          },
+          "q": {
+            ".validate": "newData.isString() && newData.val().length <= 500"
+          },
+          "lang": {
+            ".validate": "newData.val() == 'en' || newData.val() == 'si'"
+          },
+          "at": {
+            ".validate": "newData.isNumber()"
+          },
+          "phase": {
+            ".validate": "newData.val() == 'thinking' || newData.val() == 'answer'"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "stage": {
+          ".read": "auth != null",
+          ".write": "auth != null && root.child('qa/' + $room + '/turn').child('u').val() == auth.uid",
+          ".validate": "newData.hasChildren(['u', 'n', 'q', 'a', 'at']) && newData.child('u').val() == auth.uid",
+          "u": {
+            ".validate": "newData.isString()"
+          },
+          "n": {
+            ".validate": "newData.isString() && newData.val().length <= 24"
+          },
+          "q": {
+            ".validate": "newData.isString() && newData.val().length <= 500"
+          },
+          "lang": {
+            ".validate": "newData.val() == 'en' || newData.val() == 'si'"
+          },
+          "a": {
+            ".validate": "newData.isString() && newData.val().length <= 30000"
+          },
+          "at": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
     }
   }
 }

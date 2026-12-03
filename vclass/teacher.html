@@ -207,6 +207,12 @@ th{color:var(--dim);font-weight:600;font-size:12.5px;text-transform:uppercase;le
           <label style="margin-top:12px">Class server URL (Apps Script …/exec)<input id="zServer" placeholder="https://script.google.com/macros/s/…/exec"></label>
           <div class="btns"><button class="btn primary" id="zSave">Save</button><button class="btn" id="zTest">Test the server</button></div>
           <p class="small" id="zMsg"></p>
+          <h3>🎤 Q&amp;A Hall — the AI sir</h3>
+          <p class="small muted">Students ask in the campus's Q&amp;A Hall; Claude answers as you would, at the board. Needs <b>ANTHROPIC_API_KEY</b> in the class server's Script properties (see the server file). Every question is saved in a Google Sheet, "EICT Q&amp;A log".</p>
+          <div class="checks"><label><input type="checkbox" id="qaOpen"> Q&amp;A Hall open for students</label></div>
+          <label>Test question<input id="qaTestQ" value="What is a NAND gate and why is it called universal?"></label>
+          <div class="btns"><button class="btn" id="qaTest">Ask the AI sir</button></div>
+          <p class="small" id="qaMsg"></p>
         </div>
         <div class="box">
           <h3>Meeting number &amp; passcode</h3>
