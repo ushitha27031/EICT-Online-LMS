@@ -71,6 +71,42 @@ They save to different places and never overwrite each other.
 
 ---
 
+## Notifications to students (the free ntfy app)
+
+Students get a message on their phone when you **give a mark**, **before every class**, and when you
+**announce something**. Free, no server, no Apps Script.
+
+**Students** tap **🔔 Alerts** (next to *Sign out* on the class page and the study plan):
+1. Install **ntfy** (Google Play or App Store).
+2. Add two topics: **My marks** (private, made just for them) and their batch's **Class news**.
+   *Open in the ntfy app* does it in one tap; or copy the name, tap **+** in ntfy, paste, Subscribe.
+3. **Send me a test**.
+
+The same window shows your latest notices, so a student without the app still sees them.
+
+**You:** Admin → **Notifications**
+- **Send an announcement** to one or more batches, now or at a set time (up to 3 days ahead).
+  Quick starts: class starting now, class cancelled, new recording, paper reminder, marks are out.
+  **Preview on my phone first** goes only to your own preview topic (add it in your ntfy app).
+- **Marks**: on by default. When you save a mark (Weekly marks or the answer-sheet list), the
+  student's *My marks* topic gets it. Untick **Show the mark itself** to send only "your paper is marked".
+  The student's name is never in the message.
+- **Reminders before class**: tick it, check the class days and times (filled in from `schedule.js`,
+  Sri Lanka time), choose how long before (60 and 10 minutes), **Save**. ntfy keeps a message for at most
+  3 days, so reminders are booked about 2½ days ahead each time Admin is open: open Admin at least
+  every two days. A booked reminder cannot be called back; if a class is cancelled, send *Class cancelled*.
+- **Sent lately** lists what went out.
+
+**Good to know**
+- Topic names are random and kept in Firestore, readable only by that student (or that batch). On
+  ntfy.sh anyone who knows a topic name can read it, and also post to it, so students should keep
+  them to themselves. Your notice board is the official copy.
+- ntfy.sh is free with daily limits for each sender. If a lot of marks go out on one day and some
+  are not delivered, the marks themselves are always saved on the site.
+- Needs the new Firestore rules (`firestore-rules.txt`, also in Admin → Help).
+
+---
+
 ## Before you go live
 
 - [ ] Firestore rules pasted and published, with **your email** in place of `PUT-YOUR-EMAIL-HERE`
