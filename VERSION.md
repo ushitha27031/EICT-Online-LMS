@@ -16,6 +16,17 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
 
 ---
 
+**5.8.0** (7 Dec 2026) — **Notifications to students** (free ntfy app):
+- Students tap **🔔 Alerts** (class page and study plan), install ntfy and add two topics:
+  **My marks** (private) and their batch's **Class news**. A test button checks it works.
+- **Marks**: saving a mark sends it to that student's phone (can be set to "your paper is marked"
+  without the number). No names in messages.
+- **Announcements** from Admin → Notifications to any batches, now or at a set time (up to 3 days
+  ahead), with quick starts (class starting now, cancelled, new recording, paper reminder, marks out)
+  and a private preview for sir. They also go on the students' notice board.
+- **Reminders before class** (e.g. 60 and 10 minutes), Sri Lanka time, booked while Admin is open.
+- **Needs:** publish the new Firestore rules (`firestore-rules.txt`).
+
 **5.7.0** (3 Dec 2026) — **Q&A Hall** and the **Hall of Fame fanfare**:
 - **Q&A Hall**, a new campus door: a half-circle amphitheatre, five rows rising from the front,
   sir on a low stage with a chalkboard.

@@ -9,7 +9,7 @@
    Claude bumps V, DATE and NOTE with every update.
    ============================================================ */
 (function () {
-  var V = '5.7.0', DATE = '2026-12-03', NOTE = 'Q&A Hall: a half-circle amphitheatre where students ask sir anything (type or speak). The AI sir writes and draws the answer on the board, explains it in the voice each student picks, adds a funny example; first come, first served. The Hall of Fame now plays a 10-second award fanfare.';
+  var V = '5.8.0', DATE = '2026-12-07', NOTE = 'Notifications to students with the free ntfy app: their mark the moment sir gives it, a reminder before every class, and sir\'s announcements (now or at a set time). Students tap 🔔 Alerts next to Sign out; sir uses Admin → Notifications.';
   window.EICT_VERSION = V;
   var me = document.currentScript && document.currentScript.src;
   var day = new Date(DATE + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
