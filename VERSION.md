@@ -16,6 +16,12 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
 
 ---
 
+**5.8.1** (7 Dec 2026) — **Class recordings in date order**:
+- Admin → Class recordings and the students' class pages list recordings by the **date of the
+  class**, newest at the top. An old class added late goes to its own place when you press Save.
+- **+ Add a recording** starts a new row at the top with today's date.
+- Recordings without a date sit at the end. No rule changes.
+
 **5.8.0** (7 Dec 2026) — **Notifications to students** (free ntfy app):
 - Students tap **🔔 Alerts** (class page and study plan), install ntfy and add two topics:
   **My marks** (private) and their batch's **Class news**. A test button checks it works.

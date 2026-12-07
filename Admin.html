@@ -1040,7 +1040,9 @@ recordings:{ n:'Class recordings', r:()=>`
     ${bSel()}
     <p class="hint">For students who missed a session. Add the date, a title, and either a YouTube id or a
       Google Drive share link (set the file to <b>Anyone with the link</b> first).
-      Tick <b>Sample</b> on one or two to let anyone watch them as a free sample lesson in the website advisor.</p>
+      Tick <b>Sample</b> on one or two to let anyone watch them as a free sample lesson in the website advisor.
+      <b>Set the date of the class</b> — the list is in date order, newest at the top (for you and the students),
+      so an old class added late goes to its own place when you press Save.</p>
     <div id="recSw" style="margin:0 0 14px"></div>
     <div class="tbl-box"><div id="recTbl">Loading…</div></div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
@@ -3193,6 +3195,10 @@ function drawSubs(){
 
 /* ---------- live class recordings ---------- */
 let REC=null;
+/* always by the date of the class: newest at the top here and on the class
+   page, wherever in the list a recording was added. No date = at the end. */
+const recByDate=list=>(list||[]).map((r,k)=>({r,k}))
+  .sort((a,b)=>String(b.r.date||'').localeCompare(String(a.r.date||''))||a.k-b.k).map(x=>x.r);
 /* recordings live in recordings/{class}, shown to the class unless switched
    off (show:false). The ones from before sat inside liveRecordings/{class}
    next to the papers: they are moved across, still shown. */
@@ -3215,7 +3221,7 @@ async function loadRecordings(){
   await moveOldRecordings(fb);
   if(REC===null){
     try{ const d=await fb.getDoc(fb.doc(fb.db,'recordings',EDIT_BATCH));
-         REC=(d.exists()?d.data().list:[])||[]; RECSHOW=!d.exists()||d.data().show!==false; }catch(e){ REC=[]; RECSHOW=true; }
+         REC=recByDate((d.exists()?d.data().list:[])||[]); RECSHOW=!d.exists()||d.data().show!==false; }catch(e){ REC=[]; RECSHOW=true; }
   }
   drawRecSwitch();
   drawRecordings();
@@ -3277,8 +3283,11 @@ async function saveRecordings(){
   const fb=await window.FB_READY;
   if(!fb||!fb.auth.currentUser) return alert('Sign in with Firebase first.');
   try{
+    REC=recByDate(REC);
+    /* saved oldest → newest, the order the class pages have always expected */
     await fb.setDoc(fb.doc(fb.db,'recordings',EDIT_BATCH),
-      { list:(REC||[]).filter(r=>r.yt||r.title), show:RECSHOW, updated:fb.serverTimestamp() });
+      { list:REC.filter(r=>r.yt||r.title).slice().reverse(), show:RECSHOW, updated:fb.serverTimestamp() });
+    drawRecordings();
     const n=await syncSamples(true);
     toast('Recordings saved'+(n?' \u00b7 '+n+' shown as samples':''));
   }catch(e){ if(!guard('class recordings',e)) alert('Could not save: '+(e.code||e.message)); }
@@ -3599,7 +3608,8 @@ document.addEventListener('click',async e=>{
   if(sd){ (async()=>{ if(!confirm('Delete this submission?'))return; const fb=await window.FB_READY;
       try{ await fb.deleteDoc(fb.doc(fb.db,'submissions',sd.dataset.subdel));
            SUBS=SUBS.filter(x=>x.id!==sd.dataset.subdel); drawSubs(); }catch(e){ alert(e.code||e.message); } })(); return; }
-  if(e.target.id==='recAdd'){ REC=REC||[]; REC.push({date:new Date().toISOString().slice(0,10),title:'',yt:'',mins:''}); drawRecordings(); return; }
+  if(e.target.id==='recAdd'){ REC=REC||[]; REC.unshift({date:new Date().toISOString().slice(0,10),title:'',yt:'',mins:''}); drawRecordings();
+    const f=document.querySelector('#recTbl input[data-r="0"][data-f="date"]'); if(f) f.focus(); return; }
   if(e.target.id==='recSave') return saveRecordings();
   const rd2=e.target.closest('[data-rdel]'); if(rd2){ REC.splice(+rd2.dataset.rdel,1); drawRecordings(); return; }
   if(e.target.id==='stuAdd') return addStudentByHand();
