@@ -1312,9 +1312,11 @@ async function paintRecordings(where){
       try{ const o=await FB.getDoc(FB.doc(FB.db,'liveRecordings',BATCH())); const old=(o.exists()&&o.data().list)||[];
            if(old.length){ LIVEREC=old; RECPRIV=false; } }catch(_){} }
   }
-  const list=(LIVEREC||[]).slice().reverse();
+  /* by the date of the class, newest first — not by when sir added it */
+  const list=(LIVEREC||[]).map((r,k)=>({r,k}))
+    .sort((a,b)=>String(b.r.date||'').localeCompare(String(a.r.date||''))||b.k-a.k);
   box.innerHTML=`<p class="eyebrow" style="margin-bottom:14px">2028 A/L recordings of past classes</p>
-    ${list.length ? list.map((r,i)=>`<button class="ep" data-live="${(LIVEREC.length-1)-i}">
+    ${list.length ? list.map(({r,k})=>`<button class="ep" data-live="${k}">
         <span class="ep-n">${recDay(r.date)}</span>
         <span><span class="ep-t">${esc(r.title||'Live session')}</span>
           <span class="ep-m">${esc(recDate(r.date))}${r.mins?' · '+esc(r.mins)+' min':''}</span></span>

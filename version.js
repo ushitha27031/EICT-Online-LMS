@@ -9,7 +9,7 @@
    Claude bumps V, DATE and NOTE with every update.
    ============================================================ */
 (function () {
-  var V = '5.8.0', DATE = '2026-12-07', NOTE = 'Notifications to students with the free ntfy app: their mark the moment sir gives it, a reminder before every class, and sir\'s announcements (now or at a set time). Students tap 🔔 Alerts next to Sign out; sir uses Admin → Notifications.';
+  var V = '5.8.1', DATE = '2026-12-07', NOTE = 'Class recordings are always in date order, newest at the top, for sir and for students, even when an old class is added late.';
   window.EICT_VERSION = V;
   var me = document.currentScript && document.currentScript.src;
   var day = new Date(DATE + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
