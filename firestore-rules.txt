@@ -497,9 +497,12 @@ service cloud.firestore {
                               && request.resource.data.links.size() <= 20
                               && request.resource.data.at == request.time
                               && request.time >= (request.resource.data.part == 'A'
-                                   ? asg(request.auth.uid).openA : asg(request.auth.uid).openB)
+                                   ? asg(request.auth.uid).openA : asg(request.auth.uid).openB) - duration.value(1, 'm')
+                              // The Drive upload takes a file until 5 minutes after the deadline and a big
+                              // file takes a while to go up, so the record is accepted up to 15 minutes
+                              // late. Sir's list shows how late it was.
                               && request.time <= (request.resource.data.part == 'A'
-                                   ? asg(request.auth.uid).dueA : asg(request.auth.uid).dueB);
+                                   ? asg(request.auth.uid).dueA : asg(request.auth.uid).dueB) + duration.value(15, 'm');
         allow list, delete: if owner();
       }
 

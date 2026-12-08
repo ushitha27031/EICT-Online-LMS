@@ -346,7 +346,7 @@ async function saveSub(k,links){
   const v={uid:U.uid,code:ME.code||'',part:k,session:A.session,links,at:FB.serverTimestamp()};
   for(let i=0;i<3;i++){
     try{await FB.setDoc(D('cp',CUR.id,'subs',U.uid+'_'+k),v);S[k]={...v,at:FB.Timestamp.now()};LINKS[k]=links.slice();return;}
-    catch(x){if(/permission/.test(x.code||'')) stop('The upload time for this part has closed. If something went wrong, tell sir now.');
+    catch(x){if(/permission/.test(x.code||'')) stop('Your file reached sir\'s Drive, but the upload time for this part had closed, so it is not on sir\'s list. Tell sir now (WhatsApp) — he can find it in his Drive.');
       await new Promise(r=>setTimeout(r,1500*(i+1)));}}
   stop('Could not send — check your internet and try again.');
 }
