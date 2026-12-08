@@ -9,7 +9,7 @@
    Claude bumps V, DATE and NOTE with every update.
    ============================================================ */
 (function () {
-  var V = '5.8.1', DATE = '2026-12-07', NOTE = 'Class recordings are always in date order, newest at the top, for sir and for students, even when an old class is added late.';
+  var V = '5.8.2', DATE = '2026-12-08', NOTE = 'Checkpoint papers: every answer sheet a student sends now shows on sir\'s list, even after they leave a sitting or change batch, with the reason and how late it was. A sheet that reaches Drive just after the deadline is no longer lost.';
   window.EICT_VERSION = V;
   var me = document.currentScript && document.currentScript.src;
   var day = new Date(DATE + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });

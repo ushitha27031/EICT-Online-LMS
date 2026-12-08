@@ -16,6 +16,17 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
 
 ---
 
+**5.8.2** (8 Dec 2026) — **Checkpoint: no answer sheet goes missing**:
+- Sir's list showed only students who were still in a sitting of the paper's batches. A sheet
+  from a student taken out of a sitting, moved to another batch, or with no student record was
+  saved but not shown. Now **every sheet shows**, with a ⚠ reason, and marks can still be sent.
+- The Drive upload takes a file until 5 minutes after the deadline, but the record was refused
+  right at the deadline, so a last-minute sheet landed in Drive but not on sir's list. The record
+  is now accepted up to **15 minutes late**, and the list shows **⏰ N min late**.
+- A link to the Drive folder (EICT Checkpoint Answers) under the list, for anything older.
+- The student's message when it is too late now says the file reached sir's Drive.
+- **Needs:** publish the new Firestore rules (`firestore-rules.txt`).
+
 **5.8.1** (7 Dec 2026) — **Class recordings in date order**:
 - Admin → Class recordings and the students' class pages list recordings by the **date of the
   class**, newest at the top. An old class added late goes to its own place when you press Save.

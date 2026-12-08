@@ -491,8 +491,19 @@ async function deleteSitting(id){
 
 /* answer sheets: one card per student, like the weekly papers */
 let SITF='';
+/* why a student who sent a sheet is not on the normal list (taken out of
+   their sitting, moved to another batch, or no student record any more) */
+function oddWhy(s){
+  if(!STU[s.uid]) return 'No student record';
+  if(!eligible(CUR).some(x=>x.uid===s.uid)) return 'Not in this paper\'s batches';
+  if(!ASG[s.uid]) return 'Not in a sitting now';
+  return '';
+}
 function rowsFor(){
-  const el=eligible(CUR).filter(s=>(ASG[s.uid]||GRADE[s.uid])&&(!SITF||sitOf(CUR,s.uid)===SITF));
+  /* everyone in a sitting, plus anyone at all who sent a sheet — a sheet is never hidden */
+  const U=new Map(eligible(CUR).filter(s=>ASG[s.uid]||GRADE[s.uid]).map(s=>[s.uid,s]));
+  Object.values(SUBS).forEach(v=>{ if(v&&v.uid&&!U.has(v.uid)) U.set(v.uid,STU[v.uid]||{uid:v.uid,name:'Student '+(v.code||v.uid.slice(0,6)),code:v.code||'',batch:'',track:'',whatsapp:''}); });
+  const el=[...U.values()].filter(s=>!SITF||sitOf(CUR,s.uid)===SITF).sort((a,b)=>a.name.localeCompare(b.name));
   const has=s=>!!(SUBS[s.uid+'_A']||SUBS[s.uid+'_B']||SUBS[s.uid+'_C']), done=s=>{const g=GRADE[s.uid]||{};return !!(g.sent||g.absent);};
   return {all:el,wait:el.filter(s=>has(s)&&!done(s)),sent:el.filter(done),none:el.filter(s=>!has(s)&&!done(s))};
 }
@@ -509,12 +520,23 @@ function drawAnswers(){
       <button data-f="none" class="${FILT==='none'?'on':''}">⏳ No answer yet <span class="count">${R.none.length}</span></button></div>
     ${sittingsOf(c).length>1?`<div class="filt"><span class="muted" style="align-self:center">Sitting:</span><button data-sf="" class="${SITF?'':'on'}">All</button>${sittingsOf(c).slice().sort((x,y)=>ms(x.at)-ms(y.at)).map(x=>`<button data-sf="${x.id}" class="${SITF===x.id?'on':''}">${esc(sitShort(x))}</button>`).join('')}</div>`:''}
     ${c.stage==='draft'&&!R.all.length?'<p class="muted">Publish the paper first. Each student’s answer sheet will appear here when they upload it.</p>':''}
-    ${list.map(s=>card(s,two)).join('')||`<p class="muted">${FILT==='wait'?'Nothing waiting. 🎉':FILT==='sent'?'No marks sent yet.':'Everyone has sent something.'}</p>`}`;
-  drawRank();
+    ${list.map(s=>card(s,two)).join('')||`<p class="muted">${FILT==='wait'?'Nothing waiting. 🎉':FILT==='sent'?'No marks sent yet.':'Everyone has sent something.'}</p>`}
+    ${SET.uploadUrl?`<p class="muted" style="margin-top:12px">🔎 Can't find someone's sheet? Every upload is also kept in your Google Drive:
+      <a id="drvLink" href="${esc(DRIVEURL||'https://drive.google.com/drive/search?q=EICT%20Checkpoint%20Answers')}" target="_blank" rel="noopener">EICT Checkpoint Answers</a>
+      → CP${String(c.n||'?').padStart(2,'0')} … → Part A / Part B → <i>student number + name</i>.</p>`:''}`;
+  drawRank(); driveFolder();
 }
-function fileLinks(sub){
+/* the Drive folder the upload script keeps the sheets in (its doGet tells us) */
+let DRIVEURL='',driveAsked=false;
+async function driveFolder(){
+  if(DRIVEURL||driveAsked||!SET.uploadUrl) return; driveAsked=true;
+  try{const j=await (await fetch(SET.uploadUrl)).json(); if(j&&j.folder){DRIVEURL=j.folder; const a=$('#drvLink'); if(a) a.href=DRIVEURL;}}catch(e){}
+}
+function fileLinks(sub,due){
   if(!sub) return '<span class="muted">no file</span>';
-  return sub.links.map((l,i)=>`<a href="${esc(l)}" target="_blank" rel="noopener">📄 ${sub.links.length>1?'File '+(i+1):'Open answer sheet'}</a>`).join(' ')+` <span class="muted">${fmtT(sub.at)}</span>`;
+  const late=due&&ms(sub.at)>ms(due)?Math.ceil((ms(sub.at)-ms(due))/60000):0;
+  return sub.links.map((l,i)=>`<a href="${esc(l)}" target="_blank" rel="noopener">📄 ${sub.links.length>1?'File '+(i+1):'Open answer sheet'}</a>`).join(' ')+` <span class="muted">${fmtT(sub.at)}</span>`
+    +(late?` <span class="warn" style="font-weight:800">⏰ ${late} min late</span>`:'');
 }
 function card(s,two){
   const c=CUR,g=GRADE[s.uid]||{},d=DRAFT[s.uid]||{},sa=SUBS[s.uid+'_A'],sb=SUBS[s.uid+'_B'],sc=SUBS[s.uid+'_C'],a=ASG[s.uid]||{};
@@ -525,9 +547,9 @@ function card(s,two){
   const tot=(+(d.a!=null?d.a:g.a)||0)+(two?(+(d.b!=null?d.b:g.b)||0):0);
   return `<div class="jw ${NEWU.has(s.uid)?'new':''} ${done?'sent':''}" data-u="${s.uid}">
     <div class="jw-h"><span class="av">${esc(ini)}</span>
-      <span class="jw-n"><b>${esc(s.name)}</b><span>${esc(s.code)} · ${esc(s.batch||'—')} · ${MEDN[medOf(s)]}${sx?`<span class="chipf">📅 ${esc(sitShort(sx))}</span>`:''}</span></span>
+      <span class="jw-n"><b>${esc(s.name)}</b><span>${esc(s.code)} · ${esc(s.batch||'—')} · ${MEDN[medOf(s)]}${sx?`<span class="chipf">📅 ${esc(sitShort(sx))}</span>`:''}${oddWhy(s)?`<span class="chipf" style="background:#7a5a12;color:#fff3cf">⚠ ${esc(oddWhy(s))}</span>`:''}</span></span>
       <span class="jw-t ${any?(late?'late':'on'):'none'}">${any?(late?'GIVEN EXTRA TIME':'RECEIVED'):'NO FILE YET'}</span></div>
-    <div class="files"><span><b>${esc(upl(c,'A'))}:</b> ${fileLinks(sa)}</span>${two?`<span><b>${esc(upl(c,'B'))}:</b> ${fileLinks(sb)}</span>`:''}${essayOn(c)?`<span><b>${esc(upl(c,'C'))}:</b> ${fileLinks(sc)}</span>`:''}</div>
+    <div class="files"><span><b>${esc(upl(c,'A'))}:</b> ${fileLinks(sa,a.dueA)}</span>${two||sb?`<span><b>${esc(upl(c,'B'))}:</b> ${fileLinks(sb,a.dueB)}</span>`:''}${essayOn(c)||sc?`<span><b>${esc(upl(c,'C'))}:</b> ${fileLinks(sc,a.dueB)}</span>`:''}</div>
     ${done?`<div class="jw-done">${g.absent?'<span class="bad-t">Marked absent</span>':`✓ Sent · ${(+g.a||0)+(two?(+g.b||0):0)}/${maxOf(c)}`}
         ${g.sheet?`· <a href="${esc(g.sheet)}" target="_blank" rel="noopener">marked sheet</a>`:''}${g.note?` · <span class="muted">“${esc(g.note.slice(0,60))}”</span>`:''}
         <button class="small" data-a="editmk">✏️ Change</button></div>`
@@ -554,7 +576,9 @@ $('#view').addEventListener('input',e=>{const t=e.target,cd=t.closest('.jw');if(
 /* ---------- ranking: worked out again after every mark sent ---------- */
 function results(){
   const c=CUR,max=maxOf(c),bd=c.badges,cn=c.coins,two=twoParts(c);
-  const rows=eligible(c).filter(s=>{const g=GRADE[s.uid];return g&&(g.sent||g.absent);}).map(s=>{const g=GRADE[s.uid],ab=!!g.absent;
+  /* everyone of the paper, plus anyone marked here who has since left a sitting or batch */
+  const pool=new Map(eligible(c).map(s=>[s.uid,s]));Object.keys(GRADE).forEach(u=>{if(!pool.has(u)&&STU[u]) pool.set(u,STU[u]);});
+  const rows=[...pool.values()].filter(s=>{const g=GRADE[s.uid];return g&&(g.sent||g.absent);}).map(s=>{const g=GRADE[s.uid],ab=!!g.absent;
     const tot=ab?0:(+g.a||0)+(two?(+g.b||0):0),pct=max?Math.round(1000*tot/max)/10:0;
     return {s,g,absent:ab,a:ab?null:+g.a,b:ab||!two?null:+g.b,total:tot,pct,badge:ab?'':pct>=bd.gold?'gold':pct>=bd.silver?'silver':pct>=bd.bronze?'bronze':''};});
   const ranked=rows.filter(r=>!r.absent).sort((x,y)=>y.total-x.total||x.s.name.localeCompare(y.s.name));
@@ -585,6 +609,7 @@ $('#view').addEventListener('click',e=>{
   const f=e.target.closest('[data-f]');if(f){FILT=f.dataset.f;FILTU=true;drawAnswers();return;}
   const sf=e.target.closest('[data-sf]');if(sf){SITF=sf.dataset.sf;FILT='';drawAnswers();return;}
   const b=e.target.closest('button[data-a]');if(!b) return;const k=b.dataset.a,cd=b.closest('.jw'),u=cd&&cd.dataset.u;
+  if(u&&!STU[u]&&['send','absent','takeback','more','upmk'].includes(k)){toast('This sheet has no student record any more — open the sheet, and add the student back in Admin → Students to send marks.','bad');return;}
   const A={
     edit:()=>showForm(),
     publish:()=>act(b,async()=>{await publishNow();},'🚀 Published. Students can see it now.'),
