@@ -16,6 +16,12 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
 
 ---
 
+**5.11.1** (9 Dec 2026) — **Q&A Hall: clearer messages**:
+- If the Realtime Database rules are older than the site, the hall says "sir needs to update the
+  database rules" instead of "check your internet", and the AI sir still answers.
+- The desk's **Ask the AI sir** explains each result (could not load the AI module, refused, cut short…).
+- No rule changes.
+
 **5.11.0** (9 Dec 2026) — **Q&A Hall: free AI sir (Gemini)**:
 - The AI sir answers with **Google Gemini through Firebase AI Logic**: free, no API key in the site,
   no Apps Script server, and it works when sir is offline. Same board answers: notes, diagrams,
