@@ -16,6 +16,14 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
 
 ---
 
+**5.10.1** (9 Dec 2026) — **Checkpoint: marks for papers given by hand, nothing for the student to do**:
+- A student in a sitting who gave you the paper by hand is under **⏳ No answer yet**. Enter the marks,
+  **📎 Upload marked sheet**, **📨 Send**. The card now says so; the student does nothing.
+- Sent like that, it is kept as *handed in on paper*.
+- A student without a student number is flagged on the card and the send stops with a clear message
+  (marks are kept against the number, so they could not reach the student).
+- No rule changes.
+
 **5.10.0** (9 Dec 2026) — **Checkpoint papers handed in by hand**:
 - Answer sheets → **📝 Add papers handed in by hand**: search and tick the students who gave you the
   paper itself, then **Add to the list**. They go to **📥 To mark** with **📄 ON PAPER**, even if

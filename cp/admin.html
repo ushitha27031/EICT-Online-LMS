@@ -591,6 +591,8 @@ function card(s,two){
     <div class="jw-h"><span class="av">${esc(ini)}</span>
       <span class="jw-n"><b>${esc(s.name)}</b><span>${esc(s.code)} · ${esc(s.batch||'—')} · ${MEDN[medOf(s)]}${sx?`<span class="chipf">📅 ${esc(sitShort(sx))}</span>`:''}${oddWhy(s)?`<span class="chipf" style="background:#7a5a12;color:#fff3cf">⚠ ${esc(oddWhy(s))}</span>`:''}</span></span>
       <span class="jw-t ${any?(late?'late':'on'):g.paper?'on':'none'}">${any?(late?'GIVEN EXTRA TIME':'RECEIVED'):g.paper?'📄 ON PAPER':'NO FILE YET'}</span></div>
+    ${!s.code&&!done?`<div class="files"><span class="warn">⚠ <b>No student number.</b> Give one in Admin → Students first — marks are kept against the number, so they cannot reach this student without it.</span></div>`:''}
+    ${!any&&!g.paper&&!done?`<div class="files"><span class="muted">📄 Got this paper by hand? Just enter the marks, upload the marked paper and send — the student does not need to do anything.</span></div>`:''}
     ${g.paper&&!any?`<div class="files"><span>📄 <b>Handed in on paper.</b> Enter the marks, then <b>📎 Upload marked paper</b> (a PDF, or photos of each page — they become one PDF).</span></div>`:''}
     ${g.paper&&!any?'':`<div class="files"><span><b>${esc(upl(c,'A'))}:</b> ${fileLinks(sa,a.dueA)}</span>${two||sb?`<span><b>${esc(upl(c,'B'))}:</b> ${fileLinks(sb,a.dueB)}</span>`:''}${essayOn(c)||sc?`<span><b>${esc(upl(c,'C'))}:</b> ${fileLinks(sc,a.dueB)}</span>`:''}</div>`}
     ${done?`<div class="jw-done">${g.absent?'<span class="bad-t">Marked absent</span>':`✓ Sent · ${score(c,g)}/${maxOf(c)}`+(al&&!oldMk(c,g)?` <span class="muted">(MCQ ${+g.a||0} + (${+g.s||0} + ${+g.e||0}) ÷ 2)</span>`:'')+(oldMk(c,g)?` <span class="warn">— sent with the old marking (${+g.a||0} + ${+g.b||0}); press Change to enter Structured and Essay</span>`:'')}
@@ -721,8 +723,9 @@ async function sendMarks(u,cd){
   else{a=num(ia,c.secA.title,c.secA.marks);if(two) b=num(ib,c.secB.title,c.secB.marks);}
   const sheet=cd.querySelector('.mS').value.trim(),note=cd.querySelector('.mN').value.trim();
   if(sheet&&!/^https?:\/\//i.test(sheet)) stop('The marked sheet must be a link (https://…).',cd.querySelector('.mS'));
-  const old=GRADE[u]||{};
-  const g={a,b,s:st,e:es,sheet,note,sent:true,absent:false,at:FB.serverTimestamp()};
+  if(!s.code) stop(s.name+' has no student number yet. Give one in Admin → Students, then send.');
+  const old=GRADE[u]||{},noFile=!(SUBS[u+'_A']||SUBS[u+'_B']||SUBS[u+'_C']);
+  const g={a,b,s:st,e:es,sheet,note,sent:true,absent:false,at:FB.serverTimestamp(),...(noFile?{paper:true}:{})};   /* marked from the paper itself */
   await FB.setDoc(D('cp',c.id,'grade',u),g,{merge:true});
   GRADE[u]={...old,...g};delete DRAFT[u];NEWU.delete(u);
   await pushResults();
