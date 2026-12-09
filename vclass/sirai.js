@@ -13,7 +13,7 @@
    ============================================================ */
 const V = '11.10.0', G = 'https://www.gstatic.com/firebasejs/' + V + '/firebase-';
 /* tried in order; Google retires models, so a retired one is skipped and the replacement its error names is tried too */
-export const SIR_MODELS = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+export const SIR_MODELS = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
 
 export function sirPrompt(lang) {
   return [
@@ -97,7 +97,7 @@ export const shortWhy = d => String(d || '').replace(/https?:\/\/\S+/g, '').repl
 function kind(w) {
   if (/not found|\b404\b|is not supported|no longer available|unknown model/i.test(w)) return 'model';
   if (/app.?check|recaptcha/i.test(w)) return 'appcheck';
-  if (/quota|\b429\b|resource.?exhausted|rate.?limit|too many requests/i.test(w)) return 'busy';
+  if (/quota|\b429\b|\b503\b|overloaded|unavailable|resource.?exhausted|rate.?limit|too many requests/i.test(w)) return 'busy';
   if (/not been used|disabled|not enabled|api-not-enabled|permission|\b403\b|billing|AI Logic|Firebase AI|api key/i.test(w)) return 'setup';
   if (/safety|blocked|recitation/i.test(w)) return 'refusal';
   return 'other';
@@ -109,11 +109,11 @@ export async function askGemini({ question, lang = 'en', model = '', appCheck = 
   let G0;
   try { G0 = await gemini(String(appCheck || '').trim(), appCheckType); } catch (e) { return { ok: false, error: 'net', detail: 'Could not load the AI module: ' + why(e) }; }
   const { M, ai } = G0, list = [...new Set([model, ...SIR_MODELS].filter(Boolean))], q = String(question).slice(0, 500);
-  let last = '';
-  for (let mi = 0; mi < list.length && mi < 8; mi++) {
+  let last = '', busy = false;
+  for (let mi = 0; mi < list.length && mi < 9; mi++) {
     const m = list[mi];
-    let acRetry = G0.appCheck;                                                /* one more go if App Check was not ready */
-    for (let pass = 0, strict = true; pass < 3; pass++) {
+    let acRetry = G0.appCheck, waited = false;                                /* one more go if App Check was not ready / Google was busy */
+    for (let pass = 0, strict = true; pass < 4; pass++) {
       try {
         const gm = M.getGenerativeModel(ai, { model: m, systemInstruction: sirPrompt(lang) + (strict ? '' : '\n\n' + SHAPE),
           generationConfig: strict ? { responseMimeType: 'application/json', responseSchema: boardSchema(M.Schema), temperature: 0.6, maxOutputTokens: 16384 }
@@ -125,7 +125,10 @@ export async function askGemini({ question, lang = 'en', model = '', appCheck = 
         if (k === 'model') {                                                   /* that model is gone: its suggested replacement, then the next one */
           const sug = /use (?:models\/)?(gemini-[a-z0-9.\-]+)/i.exec(last); if (sug && !list.includes(sug[1])) list.splice(mi + 1, 0, sug[1]);
           break; }
-        if (k === 'busy') return { ok: false, error: 'busy', detail: last };
+        if (k === 'busy') {                                                    /* Google busy or this model's free quota used: wait once, then the next model */
+          busy = true;
+          if (!waited) { waited = true; await new Promise(r => setTimeout(r, 2500)); continue; }
+          break; }
         if (k === 'appcheck' && acRetry) { acRetry = false; await new Promise(r => setTimeout(r, 1500)); continue; }
         if (k === 'appcheck') return { ok: false, error: G0.appCheck ? 'appcheck2' : 'appcheck', detail: last };
         if (k === 'setup') return { ok: false, error: 'setup', detail: last };
@@ -135,6 +138,7 @@ export async function askGemini({ question, lang = 'en', model = '', appCheck = 
       }
     }
   }
+  if (busy) return { ok: false, error: 'busy', detail: last };
   return { ok: false, error: 'model', detail: 'None of the Gemini models answered (' + list.join(', ') + '): ' + last };
 }
 

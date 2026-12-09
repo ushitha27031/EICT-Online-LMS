@@ -405,7 +405,7 @@ $('#qaTest').onclick = e => act(e.target, async () => {
   const r = eng === 'server' ? await post('qa', { question: $('#qaTestQ').value, lang: 'en' })
     : await (await import('./sirai.js')).askGemini({ question: $('#qaTestQ').value, lang: 'en', model: $('#qaModel').value.trim(), appCheck: $('#qaAppCheck').value.trim(), appCheckType: $('#qaAcType').value });
   const SAY = { notset: 'No ANTHROPIC_API_KEY on the class server yet.', setup: 'Gemini is not switched on yet: Firebase console → AI Logic → Get started → Gemini Developer API.',
-    busy: 'The free limit is used up for now — try again later.',
+    busy: "Google's free Gemini is busy right now (or today's free limit is used up). Everything is set up — try again in a few minutes.",
     model: 'None of the Gemini models answered. Type the model Google suggests (see the brackets) in "Gemini model", Save, reload and test.',
     appcheck: 'Firebase wants App Check: paste the Fraud Defense site key (see "Where to find the site key"), Save, then reload this page and test again.',
     appcheck2: 'App Check did not accept this page: check the site key is the one registered in Firebase → App Check → eict-site, its domains include this site, and "Kind of key" matches. Then reload and test.', net: "Could not load Google's AI module. Check the internet and reload this page.",
