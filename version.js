@@ -9,7 +9,7 @@
    Claude bumps V, DATE and NOTE with every update.
    ============================================================ */
 (function () {
-  var V = '5.9.0', DATE = '2026-12-09', NOTE = 'Checkpoint marks the A/L way: MCQ out of 50, plus (Structured out of 40 + Essay out of 60) ÷ 2, so the final mark is out of 100. Students see each part and how the final mark was worked out.';
+  var V = '5.10.0', DATE = '2026-12-09', NOTE = 'Checkpoint papers handed to sir by hand: add those students to the answer-sheet list, enter their marks and upload the marked paper (a PDF, or photos of each page made into one PDF). They are ranked with everyone else and see their marks and marked paper.';
   window.EICT_VERSION = V;
   var me = document.currentScript && document.currentScript.src;
   var day = new Date(DATE + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
