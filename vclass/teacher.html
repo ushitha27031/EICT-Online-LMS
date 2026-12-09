@@ -229,6 +229,15 @@ th{color:var(--dim);font-weight:600;font-size:12.5px;text-transform:uppercase;le
           <div class="btns"><button class="btn" id="qaTest">Ask the AI sir</button></div>
           <p class="small" id="qaMsg"></p>
           <details><summary class="small">What students asked lately</summary><div id="qaLog" class="small"></div></details>
+          <h3>🎟 Paid questions (credits)</h3>
+          <div class="checks"><label><input type="checkbox" id="qaCredits"> Students need credits to ask (one lesson = one credit)</label></div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">
+            <label>Free questions for every student<input id="qaFree" type="number" min="0" max="100" value="3"></label>
+            <label>Price shown to students<input id="qaPrice" maxlength="140" placeholder="Rs 100 = 5 questions — send the slip to sir on WhatsApp"></label></div>
+          <div class="btns"><button class="btn ghost" id="qaCredSave">Save credit settings</button></div>
+          <p class="small muted">When a student pays, find them below and add credits. A lesson (with a simpler explanation if needed and a practice question) uses one credit; a failed answer uses none.</p>
+          <label>Find a student<input id="qaCredQ" placeholder="Name or student number"></label>
+          <div id="qaCredList" class="small"></div>
         </div>
         <div class="box">
           <h3>Meeting number &amp; passcode</h3>

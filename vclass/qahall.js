@@ -102,6 +102,75 @@ export async function createQAHall(host, opt = {}) {
   const signT = canvasTex(1024, 128, (c, w) => { c.fillStyle = '#ffd166'; c.font = '700 84px "Chakra Petch", system-ui'; c.textAlign = 'center'; c.fillText('Q & A  HALL', w / 2, 96); });
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.45), new THREE.MeshBasicMaterial({ map: signT, transparent: true, toneMapped: false })); sign.position.set(0, BOARD.y + BOARD.h / 2 + 0.55, BOARD.z + 0.05); scene.add(sign);
 
+  /* ---------- make it feel like a real event hall ---------- */
+  const TICK = [];
+  {
+    const glow = (c, i = 2) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: i, roughness: 0.4 });
+    /* velvet curtains framing the board */
+    const curtainG = new THREE.PlaneGeometry(1.6, 6.4, 40, 1);
+    { const pos = curtainG.attributes.position; for (let i = 0; i < pos.count; i++) pos.setZ(i, Math.sin(pos.getX(i) * 9) * 0.09); curtainG.computeVertexNormals(); }
+    const velvet = new THREE.MeshStandardMaterial({ color: '#7a1023', roughness: 0.85, side: THREE.DoubleSide, sheen: 1, sheenColor: new THREE.Color('#ff5a7a') });
+    [-1, 1].forEach(sd => { const cu = new THREE.Mesh(curtainG, velvet); cu.position.set(sd * (BOARD.w / 2 + 1.25), 3.2, BOARD.z + 0.25); cu.castShadow = hi; scene.add(cu); });
+    const valance = new THREE.Mesh(new THREE.BoxGeometry(BOARD.w + 4.4, 0.5, 0.25), velvet); valance.position.set(0, 6.25, BOARD.z + 0.3); scene.add(valance);
+    const goldBar = new THREE.Mesh(new THREE.BoxGeometry(BOARD.w + 4.4, 0.06, 0.28), M('#e0b45a', 0.3, { metalness: 0.8 })); goldBar.position.set(0, 5.98, BOARD.z + 0.3); scene.add(goldBar);
+    /* colourful ICT banners on the curved wall */
+    const BAN = [['LOGIC GATES', 'A · B = Y', '#7c3aed'], ['NETWORKS', '192.168.1.1', '#0ea5e9'], ['PYTHON', 'print("Hi!")', '#16a34a'], ['DATABASES', 'SELECT *', '#ea580c'],
+      ['BINARY', '1011 = 11', '#db2777'], ['ASK · THINK · LEARN', '💡', '#ca8a04']];
+    BAN.forEach(([a, b, col], k) => {
+      const t = canvasTex(256, 512, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, col); g.addColorStop(1, '#111827'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+        c.fillStyle = 'rgba(255,255,255,.12)'; for (let i = 0; i < 6; i++) { c.beginPath(); c.arc(Math.random() * w, Math.random() * h, 20 + Math.random() * 50, 0, 7); c.fill(); }
+        c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = '800 30px "Chakra Petch", system-ui'; a.split(' · ').forEach((l, i, L) => c.fillText(l, w / 2, 90 + i * 38 - (L.length - 1) * 8));
+        c.font = '600 34px "IBM Plex Mono", monospace'; c.fillStyle = '#fde68a'; c.fillText(b, w / 2, 330);
+        c.fillStyle = 'rgba(255,255,255,.85)'; c.fillRect(w / 2 - 50, 380, 100, 4); });
+      const ang = (k % 2 ? 1 : -1) * (0.95 + Math.floor(k / 2) * 0.42), R0 = 12.2;
+      const ban = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 2.3), new THREE.MeshStandardMaterial({ map: t, roughness: 0.8, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.25 }));
+      ban.position.set(C.x + Math.sin(ang) * R0, 4.4, C.z + Math.cos(ang) * R0); ban.lookAt(C.x, 4.4, C.z); scene.add(ban);
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.35, 8), M('#e0b45a', 0.3, { metalness: 0.8 })); rod.rotation.z = Math.PI / 2; rod.position.set(0, 1.17, 0.02); ban.add(rod);
+    });
+    /* the curved wall: wooden panelling below, a glowing line, a deep blue-violet above */
+    const wainG = new THREE.CylinderGeometry(12.42, 12.42, 1.7, 64, 1, true, Math.PI / 2 + 0.25, Math.PI * 2 - 0.5);
+    const wain = new THREE.Mesh(wainG, M('#6b4429', 0.55, { side: THREE.BackSide })); wain.position.set(C.x, 0.85, C.z); scene.add(wain);
+    const lineG = new THREE.CylinderGeometry(12.4, 12.4, 0.05, 64, 1, true, Math.PI / 2 + 0.25, Math.PI * 2 - 0.5);
+    const wline = new THREE.Mesh(lineG, glow('#22d3ee', 1.6)); wline.material.side = THREE.BackSide; wline.position.set(C.x, 1.72, C.z); scene.add(wline);
+    wall.material.color.set('#2a2446');
+    [-1, 1].forEach(sd => { const wash = new THREE.PointLight(sd < 0 ? '#8b5cf6' : '#06b6d4', hi ? 8 : 5, 9, 2); wash.position.set(sd * 8.5, 3.5, -2); scene.add(wash); });
+    /* LED strips along every row: slowly changing colour */
+    const leds = [];
+    ROWS.forEach((r, i) => { const h = i * RISE + 0.25;
+      const led = new THREE.Mesh(new THREE.TorusGeometry(r - 0.6, 0.018, 6, 64, 2 * SPAN), glow('#38bdf8', 2.2));
+      led.rotation.set(-Math.PI / 2, 0, -Math.PI / 2 - SPAN); led.position.set(C.x, h + 0.04, C.z); scene.add(led); leds.push(led); });
+    const stageLed = new THREE.Mesh(new THREE.TorusGeometry(3.47, 0.025, 6, 64, Math.PI), glow('#f472b6', 2.5)); stageLed.rotation.set(Math.PI / 2, 0, Math.PI); stageLed.position.set(C.x, 0.04, C.z); scene.add(stageLed); leds.push(stageLed);
+    const hue = new THREE.Color();
+    TICK.push(t => leds.forEach((l, i) => { hue.setHSL((0.55 + 0.15 * Math.sin(t * 0.35 + i * 0.5)) % 1, 0.9, 0.55); l.material.color.copy(hue); l.material.emissive.copy(hue); }));
+    /* stage lights: coloured spots with soft beams from the ceiling */
+    const beamM = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.03, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    [[-3.2, '#a78bfa'], [0, '#fde68a'], [3.2, '#22d3ee']].forEach(([x, col], i) => {
+      const from = new THREE.Vector3(x * 1.4, 7.6, -1.5), to = new THREE.Vector3(x * 0.45, 0.3, -6.6);
+      const len = from.distanceTo(to), cone = new THREE.Mesh(new THREE.ConeGeometry(0.95, len, 32, 1, true), beamM(col));
+      cone.position.copy(from).lerp(to, 0.5); cone.lookAt(to); cone.rotateX(-Math.PI / 2); scene.add(cone);
+      const can = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.4, 12), M('#111', 0.4, { metalness: 0.6 })); can.position.copy(from); can.lookAt(to); can.rotateX(Math.PI / 2); scene.add(can);
+      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.15, 16), new THREE.MeshBasicMaterial({ color: col })); lens.position.copy(from).lerp(to, 0.04); lens.lookAt(to); scene.add(lens);
+      if (hi) { const sp = new THREE.SpotLight(col, 18, 14, 0.32, 0.7, 1.4); sp.position.copy(from); sp.target.position.copy(to); scene.add(sp, sp.target); }
+      TICK.push(t => { cone.material.opacity = 0.022 + 0.018 * (0.5 + 0.5 * Math.sin(t * 0.8 + i * 2)); });
+    });
+    const truss = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.12, 0.12), M('#2b2b33', 0.5, { metalness: 0.7 })); truss.position.set(0, 7.75, -1.5); scene.add(truss);
+    /* a starry ceiling */
+    const stars = new THREE.InstancedMesh(new THREE.SphereGeometry(0.035, 6, 4), new THREE.MeshBasicMaterial({ color: '#fff7d6' }), hi ? 260 : 120);
+    for (let i = 0; i < stars.count; i++) { const r = Math.sqrt(Math.random()) * 12, a = Math.random() * Math.PI * 2; stars.setMatrixAt(i, m4.compose(new THREE.Vector3(C.x + Math.cos(a) * r, 7.95, C.z + Math.sin(a) * r), q.identity(), one)); }
+    scene.add(stars);
+    /* plants at the front of the stage */
+    [-3.1, 3.1].forEach(x => { const g = new THREE.Group(); g.position.set(x, 0.3, -4.6);
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.2, 0.45, 16), M('#e2e8f0', 0.4)); pot.position.y = 0.22; g.add(pot);
+      for (let k = 0; k < 9; k++) { const lf = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.9, 6), M(k % 2 ? '#15803d' : '#22c55e', 0.6)); lf.position.set(Math.sin(k * 0.7) * 0.12, 0.85, Math.cos(k * 0.7) * 0.12); lf.rotation.set(Math.cos(k) * 0.5, 0, Math.sin(k) * 0.5); g.add(lf); }
+      scene.add(g); });
+  }
+  /* the sign glows like neon */
+  { const t = signT.userData.canvas, c = t.getContext('2d'); c.clearRect(0, 0, t.width, t.height);
+    c.textAlign = 'center'; c.font = '700 84px "Chakra Petch", system-ui'; c.shadowColor = '#ffb347'; c.shadowBlur = 28; c.fillStyle = '#ffe7a3';
+    c.fillText('Q & A  HALL', t.width / 2, 96); c.shadowBlur = 0; c.fillText('Q & A  HALL', t.width / 2, 96); signT.needsUpdate = true;
+    TICK.push(tt => { sign.material.opacity = 0.85 + 0.15 * Math.sin(tt * 2.2); });
+    const plate = new THREE.Mesh(new RoundedBoxGeometry(4.0, 0.62, 0.06, 2, 0.03), M('#1f1530', 0.5)); plate.position.set(0, sign.position.y, BOARD.z - 0.01); scene.add(plate); }
+
   /* ---------- sir ---------- */
   const sir = buildCharacter(THREE, TEACHER); sir.position.set(0, 0.3, -6.3); scene.add(sir);
   const sirA = sir.userData.anim; const sirTo = new THREE.Vector3().copy(sir.position); let sirFace = 0, sirWrite = false, sirTalk = false;
@@ -231,6 +300,7 @@ export async function createQAHall(host, opt = {}) {
     let dr = sirFace - sir.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); sir.rotation.y += dr * Math.min(1, dt * 6);
     sirA.hand(sirWrite && d <= 0.03); sirA.update(dt, t);
     if (sirTalk && !sirWrite) sir.userData.head.rotation.x += Math.sin(t * 9) * 0.03;
+    for (const f of TICK) f(t);
     for (const P of people.values()) { P.anim.update(dt, t); if (P.mine) P.label.visible = view !== 'seat'; }   /* my own name tag would sit in the middle of my view */
     camTarget(); camera.position.lerp(camTo, Math.min(1, dt * 4)); look.lerp(lookTo, Math.min(1, dt * 5)); camera.lookAt(look);
     renderer.render(scene, camera); labels.render(scene, camera);

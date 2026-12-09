@@ -413,6 +413,9 @@
           "at": {
             ".validate": "newData.isNumber()"
           },
+          "r": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3"
+          },
           "$other": {
             ".validate": false
           }
@@ -451,6 +454,39 @@
             "$other": {
               ".validate": false
             }
+          }
+        },
+        "ix": {
+          ".read": "auth != null",
+          ".write": "auth != null && root.child('qa/' + $room + '/turn/u').val() == auth.uid",
+          ".validate": "newData.hasChildren(['at'])",
+          "at": {
+            ".validate": "newData.isNumber()"
+          },
+          "check": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3"
+          },
+          "practice": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3"
+          },
+          "clear": {
+            ".validate": "newData.val() == 'yes' || newData.val() == 'no'"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "used": {
+          "$uid": {
+            ".read": "auth != null && auth.uid == $uid",
+            ".write": "auth != null && auth.uid == $uid",
+            ".validate": "newData.isNumber() && newData.val() == (data.exists() ? data.val() : 0) + 1 && (!(root.child('qa/' + $room + '/cfg/credits').val() == true) || newData.val() <= (root.child('qa/' + $room + '/cfg/free').isNumber() ? root.child('qa/' + $room + '/cfg/free').val() : 3) + (root.child('qa/' + $room + '/paid/' + $uid).isNumber() ? root.child('qa/' + $room + '/paid/' + $uid).val() : 0))"
+          }
+        },
+        "paid": {
+          "$uid": {
+            ".read": "auth != null && auth.uid == $uid",
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000"
           }
         }
       }

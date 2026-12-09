@@ -390,12 +390,36 @@ const QA_HOW = { gemini: 'Free. Turn it on once: <b>Firebase console → your pr
 function qaHow() { $('#qaHow').innerHTML = QA_HOW[$('#qaEngine').value] || ''; }
 function watchQA() {
   R.onValue(R.ref(db, 'qa/main/cfg'), s => { QACFG = s.val() || {}; $('#qaOpen').checked = QACFG.open !== false;
-    if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#qaLimit,#qaModel,#qaEngine,#qaAppCheck,#qaAcType')) return;
+    if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#qaLimit,#qaModel,#qaEngine,#qaAppCheck,#qaAcType,#qaFree,#qaPrice')) return;
+    $('#qaCredits').checked = !!QACFG.credits; $('#qaFree').value = QACFG.free == null ? 3 : QACFG.free; $('#qaPrice').value = QACFG.price || ''; drawCredits();
     $('#qaEngine').value = QACFG.engine === 'server' ? 'server' : 'gemini'; $('#qaLimit').value = QACFG.limit || 20; $('#qaModel').value = QACFG.model || ''; $('#qaAppCheck').value = QACFG.appcheck || ''; $('#qaAcType').value = QACFG.appcheckType === 'v3' ? 'v3' : 'enterprise'; qaHow(); }, () => {});
+  R.onValue(R.ref(db, 'qa/main/paid'), s => { QAPAID = s.val() || {}; drawCredits(); }, () => {});
+  R.onValue(R.ref(db, 'qa/main/used'), s => { QAUSED = s.val() || {}; drawCredits(); }, () => {});
   R.onValue(R.query(R.ref(db, 'qa/main/log'), R.limitToLast(30)), s => { const L = []; s.forEach(c => { L.unshift(c.val()); });
     $('#qaLog').innerHTML = L.length ? L.map(x => `<div style="padding:4px 0;border-top:1px solid var(--wire)"><b>${esc(x.n)}</b>: ${esc(x.q)}${x.t ? ` <span class="muted">→ ${esc(x.t)}</span>` : ''} <span class="muted">· ${new Date(x.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span></div>`).join('') : '<p class="muted">No questions yet.</p>'; }, () => {});
 }
 $('#qaEngine').onchange = qaHow;
+/* question credits: sir adds them when a student pays */
+let QAPAID = {}, QAUSED = {};
+function drawCredits() {
+  const box = $('#qaCredList'); if (!box) return;
+  const free = QACFG.free == null ? 3 : +QACFG.free || 0, q = ($('#qaCredQ').value || '').trim().toLowerCase();
+  const ids = Object.keys(STUD).filter(u => STUD[u].code && (q ? (STUD[u].name + ' ' + STUD[u].code).toLowerCase().includes(q) : (QAPAID[u] || QAUSED[u])));
+  ids.sort((a, b) => STUD[a].name.localeCompare(STUD[b].name));
+  box.innerHTML = ids.slice(0, 40).map(u => { const p = +QAPAID[u] || 0, used = +QAUSED[u] || 0, left = Math.max(0, free + p - used);
+    return `<div class="qa-crow" data-u="${u}" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--wire)">
+      <b style="flex:1;min-width:150px">${esc(STUD[u].name)} <span class="muted">${esc(STUD[u].code)}</span></b>
+      <span>used ${used} · <b>${left} left</b> <span class="muted">(${free} free + ${p} paid)</span></span>
+      <button class="btn sm ghost" data-add="5">+5</button><button class="btn sm ghost" data-add="10">+10</button><button class="btn sm ghost" data-add="?">+ …</button></div>`; }).join('')
+    || `<p class="muted">${q ? 'No student found.' : 'Type a name to add credits. Students with credits are listed here.'}</p>`;
+}
+$('#qaCredQ').oninput = drawCredits;
+$('#qaCredList').onclick = e => { const b = e.target.closest('[data-add]'); if (!b) return; const u = b.closest('[data-u]').dataset.u;
+  let n = b.dataset.add === '?' ? +prompt('How many credits to add for ' + STUD[u].name + '? (a minus number takes them away)', '5') : +b.dataset.add;
+  if (!n || !isFinite(n)) return;
+  act(b, () => R.runTransaction(R.ref(db, 'qa/main/paid/' + u), v => Math.max(0, (+v || 0) + Math.round(n))), (n > 0 ? '+' + Math.round(n) : Math.round(n)) + ' credits for ' + STUD[u].name); };
+$('#qaCredSave').onclick = e => act(e.target, () => R.update(R.ref(db, 'qa/main/cfg'), { credits: $('#qaCredits').checked,
+  free: Math.max(0, Math.min(100, Math.round(+$('#qaFree').value || 0))), price: $('#qaPrice').value.trim() || null }), 'Credit settings saved.');
 $('#qaSave').onclick = e => act(e.target, () => R.update(R.ref(db, 'qa/main/cfg'), { engine: $('#qaEngine').value, limit: Math.max(1, Math.min(200, Math.round(+$('#qaLimit').value || 20))),
   model: $('#qaModel').value.trim() || null, appcheck: $('#qaAppCheck').value.trim() || null, appcheckType: $('#qaAcType').value, server: QACFG.server || ST.server || null }), 'Q&A settings saved.');
 $('#qaOpen').onchange = e => act(null, () => R.update(R.ref(db, 'qa/main/cfg'), { open: e.target.checked, server: QACFG.server || ST.server || null }), e.target.checked ? 'The Q&A Hall is open.' : 'The Q&A Hall is closed.');

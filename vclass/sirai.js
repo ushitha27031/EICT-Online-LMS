@@ -15,7 +15,7 @@ const V = '11.10.0', G = 'https://www.gstatic.com/firebasejs/' + V + '/firebase-
 /* tried in order; Google retires models, so a retired one is skipped and the replacement its error names is tried too */
 export const SIR_MODELS = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
 
-export function sirPrompt(lang) {
+export function sirPrompt(lang, again) {
   return [
     'You are "Sir", the friendly teacher of EICT Online\'s A/L ICT class in Sri Lanka (the Advanced Level ICT syllabus: data representation, logic gates and Boolean algebra, computer systems, operating systems, data communication and networking, systems analysis and design, databases and SQL, Python programming, web development, IoT, ICT in business and new trends).',
     'You stand in front of the class at a big whiteboard and answer one student\'s question out loud, like a great teacher.',
@@ -27,10 +27,15 @@ export function sirPrompt(lang) {
     '- "draw" adds simple diagrams to the drawing area on the right of the board, on a 100 by 100 grid (x to the right, y down). Shapes: "box" (top-left x, y, size w, h, text inside), "circle" (centre x, y, radius w, text inside), "arrow" and "line" (from x, y to x2, y2, optional text), "label" (text at x, y). Set numbers a shape does not use to 0 and unused text to "". Keep every shape inside the grid with space between shapes, and keep text inside a shape to about 12 characters. Sketch what a teacher would: logic gates as labelled boxes joined by arrows, networks as boxes and lines, flowcharts, conversions, small tables made of boxes. Drawings stay on the board for the next steps, so add to them rather than repeating them. A step with nothing to draw has an empty "draw" list.',
     '- "funny" is one last step: a short, kind, funny example from everyday Sri Lankan life (kottu, three-wheelers, cricket, tuition class, school, the family WhatsApp group...) that makes the idea stick, with a small doodle if it helps.',
     '- "title" is the topic in a few words. "recap" is one sentence worth remembering.',
+    '- Teach with examples: in the steps use at least one clear, real example (real numbers worked out, a small truth table, a real device, network or program), not only definitions.',
+    '- "check" is one quick multiple-choice question you ask the student in the middle of the lesson, to see if they are following: "q" the question, "options" 3 or 4 short answers, "correct" the number (from 0) of the right option, "after" the number (from 0) of the step after which you ask it, "good" one short sentence of praise for the right answer, "hint" one short sentence that explains the right answer.',
+    '- "practice" is one Sri Lankan A/L ICT exam-style multiple-choice question on the same idea, for the student to try at the end: "q", "options" (4), "correct" (number from 0), and "explain" (1 or 2 sentences on why that answer is right).',
     '',
     'Be correct for the Sri Lankan A/L ICT syllabus and exam. If the question is unclear, answer its most likely meaning. If it is not about ICT or studies, kindly say so in one short step and suggest a good ICT question instead. Never ask for or repeat personal details.',
     lang === 'si' ? 'Language: speak and write in Sinhala (සිංහල). Keep technical terms in English where Sri Lankan A/L classes do.'
-                  : 'Language: speak and write in simple English.'
+                  : 'Language: speak and write in simple English.',
+    ...(again ? ['', `The student said your explanation was not clear yet (round ${again.round}). Your earlier lesson was "${String(again.title || '').slice(0, 80)}" and its main point: "${String(again.recap || '').slice(0, 200)}".`,
+      'Explain the same idea again, much more simply: begin by saying kindly that you will explain it in an easier way, use shorter sentences and smaller steps, a different everyday Sri Lankan example, and a very simple drawing. Then a new, easier "check" and "practice" question.'] : [])
   ].join('\n');
 }
 
@@ -41,7 +46,10 @@ function boardSchema(S) {
     x: S.number(), y: S.number(), w: S.number(), h: S.number(), x2: S.number(), y2: S.number(),
     text: S.string(), color: S.enumString({ enum: ['white', 'yellow', 'cyan', 'green', 'pink', 'orange'] }) } });
   const step = S.object({ properties: { say: S.string(), write: S.array({ items: S.string() }), code: S.string(), draw: S.array({ items: item }) } });
-  return S.object({ properties: { title: S.string(), steps: S.array({ items: step }), funny: step, recap: S.string() } });
+  const mcq = S.object({ properties: { q: S.string(), options: S.array({ items: S.string() }), correct: S.integer() } });
+  const check = S.object({ properties: { q: S.string(), options: S.array({ items: S.string() }), correct: S.integer(), after: S.integer(), good: S.string(), hint: S.string() } });
+  const practice = S.object({ properties: { q: S.string(), options: S.array({ items: S.string() }), correct: S.integer(), explain: S.string() } });
+  return S.object({ properties: { title: S.string(), steps: S.array({ items: step }), funny: step, recap: S.string(), check, practice } });
 }
 
 /* whatever comes back, the board gets something it can draw */
@@ -54,11 +62,22 @@ function cleanStep(s) {
     draw: (Array.isArray(s.draw) ? s.draw : []).slice(0, 12).filter(d => d && SHAPES.includes(d.shape)).map(d => ({ shape: d.shape,
       x: num(d.x), y: num(d.y), w: num(d.w), h: num(d.h), x2: num(d.x2), y2: num(d.y2), text: str(d.text, 24), color: COLORS.includes(d.color) ? d.color : 'white' })) };
 }
+/* a multiple-choice question the student taps; dropped if it is not usable */
+function cleanMcq(m, nSteps) {
+  if (!m || typeof m !== 'object') return null;
+  const options = (Array.isArray(m.options) ? m.options : []).map(x => str(x, 90).trim()).filter(Boolean).slice(0, 4);
+  const correct = Math.round(+m.correct);
+  if (!str(m.q, 300).trim() || options.length < 2 || !(correct >= 0 && correct < options.length)) return null;
+  const out = { q: str(m.q, 300), options, correct, good: str(m.good, 200), hint: str(m.hint, 300), explain: str(m.explain, 400) };
+  if (nSteps) out.after = Math.max(0, Math.min(nSteps - 1, Math.round(+m.after) >= 0 ? Math.round(+m.after) : Math.floor((nSteps - 1) / 2)));
+  return out;
+}
 export function cleanAnswer(a) {
   a = a && typeof a === 'object' ? a : {};
   const steps = (Array.isArray(a.steps) ? a.steps : []).slice(0, 6).map(cleanStep).filter(s => s.say || s.write.length);
   if (!steps.length) throw new Error('empty');
-  return { title: str(a.title, 80) || 'Your question', steps, funny: cleanStep(a.funny), recap: str(a.recap, 300) };
+  return { title: str(a.title, 80) || 'Your question', steps, funny: cleanStep(a.funny), recap: str(a.recap, 300),
+    check: cleanMcq(a.check, steps.length), practice: cleanMcq(a.practice) };
 }
 
 /* App Check: Firebase only lets requests from this website reach Gemini (enforced for AI Logic
@@ -83,7 +102,9 @@ const why = e => String((e && (e.message || e.code)) || e || '');
 /* the shape again, in words, for when Gemini is asked without the schema */
 const SHAPE = 'Reply with only one JSON object and nothing else (no markdown fences), exactly in this form: ' +
   '{"title":"...","steps":[{"say":"...","write":["..."],"code":"","draw":[{"shape":"box","x":10,"y":10,"w":20,"h":10,"x2":0,"y2":0,"text":"...","color":"white"}]}],' +
-  '"funny":{"say":"...","write":[],"code":"","draw":[]},"recap":"..."}. shape is one of box, circle, arrow, line, label; color is one of white, yellow, cyan, green, pink, orange.';
+  '"funny":{"say":"...","write":[],"code":"","draw":[]},"recap":"...",' +
+  '"check":{"q":"...","options":["...","...","..."],"correct":0,"after":1,"good":"...","hint":"..."},' +
+  '"practice":{"q":"...","options":["...","...","...","..."],"correct":2,"explain":"..."}}. shape is one of box, circle, arrow, line, label; color is one of white, yellow, cyan, green, pink, orange.';
 /* a JSON object even with ```json fences or a line of text around it */
 function parseLoose(t) {
   t = String(t || '').replace(/```(?:json)?/gi, '');
@@ -105,7 +126,7 @@ function kind(w) {
 
 /* ask Gemini: with the board's schema first; if Gemini rejects the schema or the reply is not
    clean JSON, the same model again with the shape in words; a missing model → the next one */
-export async function askGemini({ question, lang = 'en', model = '', appCheck = '', appCheckType = 'enterprise' }) {
+export async function askGemini({ question, lang = 'en', model = '', appCheck = '', appCheckType = 'enterprise', again = null }) {
   let G0;
   try { G0 = await gemini(String(appCheck || '').trim(), appCheckType); } catch (e) { return { ok: false, error: 'net', detail: 'Could not load the AI module: ' + why(e) }; }
   const { M, ai } = G0, list = [...new Set([model, ...SIR_MODELS].filter(Boolean))], q = String(question).slice(0, 500);
@@ -115,7 +136,7 @@ export async function askGemini({ question, lang = 'en', model = '', appCheck = 
     let acRetry = G0.appCheck, waited = false;                                /* one more go if App Check was not ready / Google was busy */
     for (let pass = 0, strict = true; pass < 4; pass++) {
       try {
-        const gm = M.getGenerativeModel(ai, { model: m, systemInstruction: sirPrompt(lang) + (strict ? '' : '\n\n' + SHAPE),
+        const gm = M.getGenerativeModel(ai, { model: m, systemInstruction: sirPrompt(lang, again) + (strict ? '' : '\n\n' + SHAPE),
           generationConfig: strict ? { responseMimeType: 'application/json', responseSchema: boardSchema(M.Schema), temperature: 0.6, maxOutputTokens: 16384 }
                                    : { responseMimeType: 'application/json', temperature: 0.6, maxOutputTokens: 16384 } });
         const r = await gm.generateContent(q);
@@ -148,8 +169,8 @@ export async function askServer({ server, token, question, lang }) {
   catch (e) { return { ok: false, error: 'net' }; }
 }
 
-export async function askSir(cfg, { question, lang, token }) {
+export async function askSir(cfg, { question, lang, token, again = null }) {
   cfg = cfg || {};
-  if (cfg.engine === 'server') return cfg.server ? askServer({ server: cfg.server, token, question, lang }) : { ok: false, error: 'server' };
-  return askGemini({ question, lang, model: cfg.model || '', appCheck: cfg.appcheck || '', appCheckType: cfg.appcheckType || 'enterprise' });
+  if (cfg.engine === 'server') return cfg.server ? askServer({ server: cfg.server, token, question: again ? question + ' (Please explain it again, more simply, with a different everyday example.)' : question, lang }) : { ok: false, error: 'server' };
+  return askGemini({ question, lang, again, model: cfg.model || '', appCheck: cfg.appcheck || '', appCheckType: cfg.appcheckType || 'enterprise' });
 }

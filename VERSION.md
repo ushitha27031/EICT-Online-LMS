@@ -16,6 +16,21 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
 
 ---
 
+**5.13.0** (10 Dec 2026) — **Q&A Hall: a real lesson, credits, and a brighter hall**:
+- **Teaches like a teacher:** sir explains with a real example, then asks the student a **quick question**
+  in the middle (tap an answer). Right → praise and confetti 🎉; wrong → sir explains the right one.
+- **"Is that clear?"** — *Not clear* makes sir explain again **more simply**, with a different everyday
+  example (twice at most). Then a **practice question** (A/L MCQ style) with feedback.
+- Only the student who asked can tap; everyone in the hall sees the questions and the answers.
+- **Question credits** (desk → Zoom → Q&A Hall → Paid questions): free questions for every student
+  (3 by default) plus credits sir adds when a student pays; the price text is shown to students.
+  One lesson (with the simpler explanation and the practice question) uses one credit; a failed answer
+  uses none. Off by default.
+- **A brighter hall:** red velvet curtains around the board, colourful ICT banners, coloured stage
+  lights with soft beams, LED strips along every row, a glowing sign, a starry ceiling, plants and a
+  warmer question box.
+- **Needs:** republish the **Realtime Database rules** (new `qa/ix`, `qa/used`, `qa/paid`).
+
 **5.12.3** (9 Dec 2026) — **Q&A Hall: fewer "busy" answers**:
 - When Google's free Gemini says it is overloaded or a model's free limit is used, the AI sir waits a
   moment and asks again, then tries the next Gemini model (flash-lite and others). Only when every
