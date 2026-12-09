@@ -22,7 +22,7 @@ const STALE = 240000;                                           /* a turn nobody
 const ERR = {
   notset: "Sir's AI isn't switched on yet. (Sir: add the Claude API key on the class server.)", off: 'Sir has switched the AI answers off for now.',
   rules: "The Q&A Hall needs sir to update the database rules. (Sir: publish the new Realtime Database rules.)",
-  appcheck: "Sir's AI needs one more lock set up. (Sir: desk → Zoom → Q&A Hall → reCAPTCHA site key for App Check.)",
+  appcheck: "Sir's AI needs one more lock set up. (Sir: desk → Zoom → Q&A Hall → App Check site key.)",
   appcheck2: "Firebase did not accept this browser yet. Reload the page and ask again. (Sir: check the App Check set-up.)",
   setup: "Sir's AI isn't switched on yet. (Sir: Firebase console → AI Logic → Get started → Gemini Developer API.)",
   limit: "You've asked your questions for today. Come back tomorrow!", student: 'Only EICT students can ask sir here.', busy: 'Sir is busy right now — try again in a minute.',
