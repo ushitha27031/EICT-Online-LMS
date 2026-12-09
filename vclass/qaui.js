@@ -14,7 +14,7 @@
      stage    { u, n, q, lang, a, at }      the answer everyone watches
    ============================================================ */
 import { createQAHall, SEAT_ORDER } from './qahall.js';
-import { askSir } from './sirai.js';
+import { askSir, shortWhy } from './sirai.js';
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const store = { get(k, d) { try { const v = localStorage.getItem('vc.qa.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('vc.qa.' + k, JSON.stringify(v)); } catch (e) {} } };
@@ -169,7 +169,11 @@ export async function openQA(ctx) {
       if (gem) { let n = 0; try { n = (await R.get(ref(`count/${uid}/${dayKey()}`))).val() || 0; } catch (e) { console.warn('Q&A count:', e.code || e.message); }
         if (n >= limit()) { toast(ERR.limit, 6000); await release(); claiming = false; return; } }
       const ans = await askSir(S.cfg, { question: mine.q, lang: mine.lang || 'en', token: await user.getIdToken() });
-      if (!ans.ok) { if (ans.detail) console.warn('AI sir:', ans.error, ans.detail); toast(ERR[ans.error] || ERR.ai, 6000); await release(); claiming = false; return; }
+      if (!ans.ok) { if (ans.detail) console.warn('AI sir:', ans.error, ans.detail);
+        const d = shortWhy(ans.detail);
+        toast((ERR[ans.error] || ERR.ai) + (d ? ' (' + d + ')' : ''), 12000);                           /* the reason too, so sir can tell what to fix */
+        try { await R.push(ref('log'), { u: uid, n: me.n, q: mine.q.slice(0, 500), t: ('⚠ ' + (ans.error || 'error') + ': ' + d).slice(0, 80), lang: mine.lang || 'en', at: now() }); } catch (e) {}
+        await release(); claiming = false; return; }
       if (gem) { try { await R.runTransaction(ref(`count/${uid}/${dayKey()}`), n => (n || 0) + 1); } catch (e) {}
         const left = limit() - ((await R.get(ref(`count/${uid}/${dayKey()}`))).val() || 0); ans.left = left; }
       try { await R.push(ref('log'), { u: uid, n: me.n, q: mine.q.slice(0, 500), t: String(ans.answer.title || '').slice(0, 80), lang: mine.lang || 'en', at: now() }); } catch (e) {}

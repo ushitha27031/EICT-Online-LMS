@@ -71,26 +71,52 @@ async function gemini() {
 const why = e => String((e && (e.message || e.code)) || e || '');
 
 /* ask Gemini; tries the next model if one is not available */
+/* the shape again, in words, for when Gemini is asked without the schema */
+const SHAPE = 'Reply with only one JSON object and nothing else (no markdown fences), exactly in this form: ' +
+  '{"title":"...","steps":[{"say":"...","write":["..."],"code":"","draw":[{"shape":"box","x":10,"y":10,"w":20,"h":10,"x2":0,"y2":0,"text":"...","color":"white"}]}],' +
+  '"funny":{"say":"...","write":[],"code":"","draw":[]},"recap":"..."}. shape is one of box, circle, arrow, line, label; color is one of white, yellow, cyan, green, pink, orange.';
+/* a JSON object even with ```json fences or a line of text around it */
+function parseLoose(t) {
+  t = String(t || '').replace(/```(?:json)?/gi, '');
+  const i = t.indexOf('{'), j = t.lastIndexOf('}');
+  if (i < 0 || j <= i) throw new Error('empty answer');
+  return JSON.parse(t.slice(i, j + 1));
+}
+/* a reason a person can read: no URL, no SDK prefix */
+export const shortWhy = d => String(d || '').replace(/https?:\/\/\S+/g, '').replace(/^.*?Error fetching from\s*:?\s*/i, '').replace(/\s+/g, ' ').trim().slice(0, 160);
+
+function kind(w) {
+  if (/not found|\b404\b|is not supported|no longer available|unknown model/i.test(w)) return 'model';
+  if (/quota|\b429\b|resource.?exhausted|rate.?limit|too many requests/i.test(w)) return 'busy';
+  if (/not been used|disabled|not enabled|api-not-enabled|permission|\b403\b|billing|AI Logic|Firebase AI|api key/i.test(w)) return 'setup';
+  if (/safety|blocked|recitation/i.test(w)) return 'refusal';
+  return 'other';
+}
+
+/* ask Gemini: with the board's schema first; if Gemini rejects the schema or the reply is not
+   clean JSON, the same model again with the shape in words; a missing model → the next one */
 export async function askGemini({ question, lang = 'en', model = '' }) {
   let G0;
-  try { G0 = await gemini(); } catch (e) { return { ok: false, error: 'net', detail: 'Could not load the AI module.' }; }
-  const { M, ai } = G0, list = [...new Set([model, ...SIR_MODELS].filter(Boolean))];
+  try { G0 = await gemini(); } catch (e) { return { ok: false, error: 'net', detail: 'Could not load the AI module: ' + why(e) }; }
+  const { M, ai } = G0, list = [...new Set([model, ...SIR_MODELS].filter(Boolean))], q = String(question).slice(0, 500);
   let last = '';
   for (const m of list) {
-    try {
-      const gm = M.getGenerativeModel(ai, { model: m, systemInstruction: sirPrompt(lang),
-        generationConfig: { responseMimeType: 'application/json', responseSchema: boardSchema(M.Schema), temperature: 0.6, maxOutputTokens: 8192 } });
-      const r = await gm.generateContent(String(question).slice(0, 500));
-      const t = r.response.text();
-      return { ok: true, answer: cleanAnswer(JSON.parse(t)), model: m };
-    } catch (e) {
-      last = why(e); const w = last.replace(/https?:\/\/\S+/g, ' ');            /* the URL says generateContent, firebasevertexai… — not a reason */
-      if (/not found|\b404\b|is not supported|no longer available|unknown model/i.test(w)) continue;     /* that model is gone: next one */
-      if (/quota|\b429\b|resource.?exhausted|rate.?limit|too many requests/i.test(w)) return { ok: false, error: 'busy', detail: last };
-      if (/not been used|disabled|not enabled|api-not-enabled|permission|\b403\b|billing|AI Logic|Firebase AI/i.test(w)) return { ok: false, error: 'setup', detail: last };
-      if (/safety|blocked|recitation/i.test(w)) return { ok: false, error: 'refusal', detail: last };
-      if (/json|unexpected token|empty|max.?tokens/i.test(w)) return { ok: false, error: 'long', detail: last };
-      return { ok: false, error: 'ai', detail: last };
+    for (const strict of [true, false]) {
+      try {
+        const gm = M.getGenerativeModel(ai, { model: m, systemInstruction: sirPrompt(lang) + (strict ? '' : '\n\n' + SHAPE),
+          generationConfig: strict ? { responseMimeType: 'application/json', responseSchema: boardSchema(M.Schema), temperature: 0.6, maxOutputTokens: 16384 }
+                                   : { responseMimeType: 'application/json', temperature: 0.6, maxOutputTokens: 16384 } });
+        const r = await gm.generateContent(q);
+        return { ok: true, answer: cleanAnswer(parseLoose(r.response.text())), model: m, strict };
+      } catch (e) {
+        last = why(e); const k = kind(last.replace(/https?:\/\/\S+/g, ' '));   /* the URL says generateContent, firebasevertexai… — not a reason */
+        if (k === 'model') break;                                              /* that model is gone: next one */
+        if (k === 'busy') return { ok: false, error: 'busy', detail: last };
+        if (k === 'setup') return { ok: false, error: 'setup', detail: last };
+        if (k === 'refusal') return { ok: false, error: 'refusal', detail: last };
+        if (!strict) return { ok: false, error: /json|unexpected|empty|max.?tokens/i.test(last) ? 'long' : 'ai', detail: last };
+        /* strict failed for another reason (schema too complex, bad JSON…): try without the schema */
+      }
     }
   }
   return { ok: false, error: 'setup', detail: 'None of the Gemini models answered: ' + last };

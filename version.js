@@ -9,7 +9,7 @@
    Claude bumps V, DATE and NOTE with every update.
    ============================================================ */
 (function () {
-  var V = '5.11.1', DATE = '2026-12-09', NOTE = 'Q&A Hall: clearer messages. If the database rules are not up to date, the hall says so instead of "check your internet", and sir still answers. The desk explains every test result.';
+  var V = '5.11.2', DATE = '2026-12-09', NOTE = 'Q&A Hall: if Gemini refuses the answer format, sir asks again in a simpler way, so answers still come. When something goes wrong, the hall shows the reason, and it is listed on sir\'s desk.';
   window.EICT_VERSION = V;
   var me = document.currentScript && document.currentScript.src;
   var day = new Date(DATE + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });

@@ -16,6 +16,13 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
 
 ---
 
+**5.11.2** (9 Dec 2026) — **Q&A Hall: answers even when Gemini rejects the format**:
+- If Gemini rejects the board's answer format (or its reply is not clean), the same model is asked
+  again with the format described in words, and the reply is read even with extra text around it.
+- "Something went wrong" now shows the reason in brackets, and the error is listed under
+  *What students asked lately* on sir's desk (with ⚠).
+- No rule changes.
+
 **5.11.1** (9 Dec 2026) — **Q&A Hall: clearer messages**:
 - If the Realtime Database rules are older than the site, the hall says "sir needs to update the
   database rules" instead of "check your internet", and the AI sir still answers.
