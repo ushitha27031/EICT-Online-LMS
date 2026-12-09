@@ -16,6 +16,15 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
 
 ---
 
+**5.12.1** (9 Dec 2026) — **Q&A Hall: App Check with Fraud Defense**:
+- Firebase now registers web apps with **Google Cloud Fraud Defense** (formerly reCAPTCHA Enterprise);
+  classic reCAPTCHA v3 is deprecated there. The AI sir now uses the Fraud Defense site key by default
+  (desk: *Kind of key*), with v3 still possible.
+- The page waits for a real App Check token before the first question (it used to send a placeholder
+  while reCAPTCHA was still loading, and Firebase refused it), and retries once on an App Check error.
+- Desk steps updated: where to find the Fraud Defense site key.
+- No rule changes.
+
 **5.12.0** (9 Dec 2026) — **Q&A Hall: App Check for the AI sir**:
 - Firebase now checks that questions to Gemini come from this website (App Check), and enforces it for
   AI Logic from 21 Jan 2027. Without it the hall shows *Firebase App Check token is invalid*.

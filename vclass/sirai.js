@@ -61,14 +61,18 @@ export function cleanAnswer(a) {
 }
 
 /* App Check: Firebase only lets requests from this website reach Gemini (enforced for AI Logic
-   from 21 Jan 2027). The reCAPTCHA v3 site key is public; sir pastes it on the desk. Set up once
-   per page, before the first question. */
+   from 21 Jan 2027). The site key is public; sir pastes it on the desk. 'enterprise' = Google Cloud
+   Fraud Defense (formerly reCAPTCHA Enterprise, what Firebase registers now); 'v3' = reCAPTCHA
+   classic v3. Set up once per page, before the first question. */
 let AI = null;
-async function gemini(siteKey) {
+async function gemini(siteKey, type) {
   if (AI) return AI;
   const [A, M] = await Promise.all([import(G + 'app.js'), import(G + 'ai.js')]);
   const app = A.getApps().find(x => x.name === 'eict-sir') || A.initializeApp(window.FIREBASE_CONFIG, 'eict-sir');
-  if (siteKey) { const C = await import(G + 'app-check.js'); C.initializeAppCheck(app, { provider: new C.ReCaptchaV3Provider(siteKey), isTokenAutoRefreshEnabled: true }); }
+  if (siteKey) { const C = await import(G + 'app-check.js');
+    const ac = C.initializeAppCheck(app, { provider: type === 'v3' ? new C.ReCaptchaV3Provider(siteKey) : new C.ReCaptchaEnterpriseProvider(siteKey), isTokenAutoRefreshEnabled: true });
+    /* reCAPTCHA takes a moment to load: wait for a real token, or the first question goes with a placeholder and is refused */
+    for (let i = 0; i < 8; i++) { try { const t = await C.getToken(ac, false); if (t && t.token) break; } catch (e) {} await new Promise(r => setTimeout(r, 800)); } }
   AI = { M, ai: M.getAI(app, { backend: new M.GoogleAIBackend() }), appCheck: !!siteKey };
   return AI;
 }
@@ -100,13 +104,14 @@ function kind(w) {
 
 /* ask Gemini: with the board's schema first; if Gemini rejects the schema or the reply is not
    clean JSON, the same model again with the shape in words; a missing model → the next one */
-export async function askGemini({ question, lang = 'en', model = '', appCheck = '' }) {
+export async function askGemini({ question, lang = 'en', model = '', appCheck = '', appCheckType = 'enterprise' }) {
   let G0;
-  try { G0 = await gemini(String(appCheck || '').trim()); } catch (e) { return { ok: false, error: 'net', detail: 'Could not load the AI module: ' + why(e) }; }
+  try { G0 = await gemini(String(appCheck || '').trim(), appCheckType); } catch (e) { return { ok: false, error: 'net', detail: 'Could not load the AI module: ' + why(e) }; }
   const { M, ai } = G0, list = [...new Set([model, ...SIR_MODELS].filter(Boolean))], q = String(question).slice(0, 500);
   let last = '';
   for (const m of list) {
-    for (const strict of [true, false]) {
+    let acRetry = G0.appCheck;                                                /* one more go if App Check was not ready */
+    for (let pass = 0, strict = true; pass < 3; pass++) {
       try {
         const gm = M.getGenerativeModel(ai, { model: m, systemInstruction: sirPrompt(lang) + (strict ? '' : '\n\n' + SHAPE),
           generationConfig: strict ? { responseMimeType: 'application/json', responseSchema: boardSchema(M.Schema), temperature: 0.6, maxOutputTokens: 16384 }
@@ -117,11 +122,12 @@ export async function askGemini({ question, lang = 'en', model = '', appCheck = 
         last = why(e); const k = kind(last.replace(/https?:\/\/\S+/g, ' '));   /* the URL says generateContent, firebasevertexai… — not a reason */
         if (k === 'model') break;                                              /* that model is gone: next one */
         if (k === 'busy') return { ok: false, error: 'busy', detail: last };
+        if (k === 'appcheck' && acRetry) { acRetry = false; await new Promise(r => setTimeout(r, 1500)); continue; }
         if (k === 'appcheck') return { ok: false, error: G0.appCheck ? 'appcheck2' : 'appcheck', detail: last };
         if (k === 'setup') return { ok: false, error: 'setup', detail: last };
         if (k === 'refusal') return { ok: false, error: 'refusal', detail: last };
         if (!strict) return { ok: false, error: /json|unexpected|empty|max.?tokens/i.test(last) ? 'long' : 'ai', detail: last };
-        /* strict failed for another reason (schema too complex, bad JSON…): try without the schema */
+        strict = false;   /* strict failed for another reason (schema too complex, bad JSON…): try without the schema */
       }
     }
   }
@@ -137,5 +143,5 @@ export async function askServer({ server, token, question, lang }) {
 export async function askSir(cfg, { question, lang, token }) {
   cfg = cfg || {};
   if (cfg.engine === 'server') return cfg.server ? askServer({ server: cfg.server, token, question, lang }) : { ok: false, error: 'server' };
-  return askGemini({ question, lang, model: cfg.model || '', appCheck: cfg.appcheck || '' });
+  return askGemini({ question, lang, model: cfg.model || '', appCheck: cfg.appcheck || '', appCheckType: cfg.appcheckType || 'enterprise' });
 }
