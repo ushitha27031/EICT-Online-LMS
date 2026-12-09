@@ -545,7 +545,11 @@ function drawResult(){
     ${r.absent?'<h3>You were marked absent for this checkpoint.</h3><p class="muted">Talk to sir if this is wrong.</p>':`
     <div class="res"><div><b>${r.total}/${r.max}</b><span class="muted">Total</span></div><div><b>${r.pct}%</b><span class="muted">Score</span></div>
       <div><b>${r.rank?'#'+r.rank:'—'}</b><span class="muted">of ${r.of}${r.of>1?' so far':''}</span></div><div><b>+${r.coins}</b><span class="muted">coins</span></div></div>
-    <div class="tl"><b>${esc(c.secA.title)}</b><span>${r.a} / ${c.secA.marks}</span><span></span>${two&&r.b!=null?`<b>${esc(c.secB.title)}</b><span>${r.b} / ${c.secB.marks}</span><span></span>`:''}</div>
+    ${r.scheme==='al'&&r.st!=null&&r.parts?`<div class="tl"><b>MCQ</b><span style="white-space:nowrap">${r.a} / ${r.parts.mcq}</span><span></span>
+        <b>Structured</b><span style="white-space:nowrap">${r.st} / ${r.parts.st}</span><span></span><b>Essay</b><span style="white-space:nowrap">${r.es} / ${r.parts.es}</span><span></span>
+        <b>(Structured + Essay) ÷ 2</b><span style="white-space:nowrap">${r.half} / ${Math.round((r.parts.st+r.parts.es)*5)/10}</span><span></span>
+        <b>Final = MCQ + (Structured + Essay) ÷ 2</b><span style="white-space:nowrap"><b>${r.total} / ${r.max}</b></span><span></span></div>`
+    :`<div class="tl"><b>${esc(c.secA.title)}</b><span>${r.a} / ${c.secA.marks}</span><span></span>${two&&r.b!=null?`<b>${esc(c.secB.title)}</b><span>${r.b} / ${c.secB.marks}</span><span></span>`:''}</div>`}
     <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:10px">
       ${B?`<div style="text-align:center"><div class="badge">${B[0]}</div><b>${B[1]}</b></div>`:''}
       ${r.trophy?`<div style="text-align:center"><div class="badge">🏆</div><b>${r.trophy} place</b></div>`:''}
