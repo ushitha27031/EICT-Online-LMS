@@ -16,6 +16,13 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
 
 ---
 
+**5.12.3** (9 Dec 2026) — **Q&A Hall: fewer "busy" answers**:
+- When Google's free Gemini says it is overloaded or a model's free limit is used, the AI sir waits a
+  moment and asks again, then tries the next Gemini model (flash-lite and others). Only when every
+  model is busy does the student see "busy".
+- The desk's test message says the set-up is fine when Google is only busy.
+- No rule changes.
+
 **5.12.2** (9 Dec 2026) — **Q&A Hall: current Gemini model**:
 - Google retired the Gemini 2.x models the AI sir used. It now tries **gemini-3.8-flash** first, then
   *gemini-flash-latest*, and when Google says a model is retired, it tries the replacement named in
