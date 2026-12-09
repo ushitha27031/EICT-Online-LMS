@@ -385,14 +385,30 @@ $('#zSave').onclick = e => act(e.target, async () => {
 }, 'Saved.');
 /* the Q&A Hall */
 let QACFG = {};
-function watchQA() { R.onValue(R.ref(db, 'qa/main/cfg'), s => { QACFG = s.val() || {}; $('#qaOpen').checked = QACFG.open !== false; }, () => {}); }
+const QA_HOW = { gemini: 'Free. Turn it on once: <b>Firebase console → your project → AI Logic → Get started → Gemini Developer API</b> (no card needed). On the free plan Google may use the questions to improve its AI; only the question goes, never a name.',
+  server: 'Needs <b>ANTHROPIC_API_KEY</b> in the class server\'s Script properties and the server URL saved above. Questions are also saved in the Google Sheet "EICT Q&amp;A log".' };
+function qaHow() { $('#qaHow').innerHTML = QA_HOW[$('#qaEngine').value] || ''; }
+function watchQA() {
+  R.onValue(R.ref(db, 'qa/main/cfg'), s => { QACFG = s.val() || {}; $('#qaOpen').checked = QACFG.open !== false;
+    if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#qaLimit,#qaModel,#qaEngine')) return;
+    $('#qaEngine').value = QACFG.engine === 'server' ? 'server' : 'gemini'; $('#qaLimit').value = QACFG.limit || 20; $('#qaModel').value = QACFG.model || ''; qaHow(); }, () => {});
+  R.onValue(R.query(R.ref(db, 'qa/main/log'), R.limitToLast(30)), s => { const L = []; s.forEach(c => { L.unshift(c.val()); });
+    $('#qaLog').innerHTML = L.length ? L.map(x => `<div style="padding:4px 0;border-top:1px solid var(--wire)"><b>${esc(x.n)}</b>: ${esc(x.q)}${x.t ? ` <span class="muted">→ ${esc(x.t)}</span>` : ''} <span class="muted">· ${new Date(x.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span></div>`).join('') : '<p class="muted">No questions yet.</p>'; }, () => {});
+}
+$('#qaEngine').onchange = qaHow;
+$('#qaSave').onclick = e => act(e.target, () => R.update(R.ref(db, 'qa/main/cfg'), { engine: $('#qaEngine').value, limit: Math.max(1, Math.min(200, Math.round(+$('#qaLimit').value || 20))),
+  model: $('#qaModel').value.trim() || null, server: QACFG.server || ST.server || null }), 'Q&A settings saved.');
 $('#qaOpen').onchange = e => act(null, () => R.update(R.ref(db, 'qa/main/cfg'), { open: e.target.checked, server: QACFG.server || ST.server || null }), e.target.checked ? 'The Q&A Hall is open.' : 'The Q&A Hall is closed.');
 $('#qaTest').onclick = e => act(e.target, async () => {
   $('#qaMsg').textContent = 'Asking… (this can take up to a minute)';
-  const r = await post('qa', { question: $('#qaTestQ').value, lang: 'en' });
-  if (!r.ok) { $('#qaMsg').innerHTML = `<span class="bad">✗ ${esc(r.error === 'notset' ? 'No ANTHROPIC_API_KEY on the class server yet.' : r.error + (r.detail ? ' — ' + r.detail : ''))}</span>`; return; }
+  const eng = $('#qaEngine').value;
+  const r = eng === 'server' ? await post('qa', { question: $('#qaTestQ').value, lang: 'en' })
+    : await (await import('./sirai.js')).askGemini({ question: $('#qaTestQ').value, lang: 'en', model: $('#qaModel').value.trim() });
+  const SAY = { notset: 'No ANTHROPIC_API_KEY on the class server yet.', setup: 'Gemini is not switched on yet: Firebase console → AI Logic → Get started → Gemini Developer API.',
+    busy: 'The free limit is used up for now — try again later.' };
+  if (!r.ok) { $('#qaMsg').innerHTML = `<span class="bad">✗ ${esc(SAY[r.error] || r.error)}${r.detail ? ' <span class="muted">(' + esc(String(r.detail).slice(0, 200)) + ')</span>' : ''}</span>`; return; }
   const a = r.answer || {};
-  $('#qaMsg').innerHTML = `<span class="ok">✓ ${esc(a.title || '')}</span> — ${(a.steps || []).length} steps on the board, then a funny example: <i>${esc((a.funny || {}).say || '')}</i>`;
+  $('#qaMsg').innerHTML = `<span class="ok">✓ ${esc(a.title || '')}</span>${r.model ? ` <span class="muted">(${esc(r.model)})</span>` : ''} — ${(a.steps || []).length} steps on the board, then a funny example: <i>${esc((a.funny || {}).say || '')}</i>`;
 }, 'The AI sir answered.');
 /* a YouTube link → the video id (or a channel's "whatever is live now") */
 function parseYT(t) {
