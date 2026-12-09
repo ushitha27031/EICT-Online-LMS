@@ -16,6 +16,17 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
 
 ---
 
+**5.9.0** (9 Dec 2026) — **Checkpoint marks the A/L way**:
+- Sir enters three marks: **MCQ /50**, **Structured /40**, **Essay /60**.
+  Final mark = MCQ + (Structured + Essay) ÷ 2 = **out of 100**. The total updates as you type.
+- Ranking shows MCQ, Structured, Essay, (S+E) ÷ 2 and the total.
+- Students see each part and how the final mark was worked out.
+- Every two-part paper uses this by default (new and existing). **Edit details → How the final mark is
+  made** can change the 50 / 40 / 60, or go back to *Add the two parts*.
+- Marks sent before this change are scaled to /100 (MCQ /100 → /50, Part B /100 → /50) and marked
+  "old marking". Press **Change** to enter Structured and Essay separately.
+- No rule changes.
+
 **5.8.2** (8 Dec 2026) — **Checkpoint: no answer sheet goes missing**:
 - Sir's list showed only students who were still in a sitting of the paper's batches. A sheet
   from a student taken out of a sitting, moved to another batch, or with no student record was
