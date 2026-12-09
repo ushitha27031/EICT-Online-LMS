@@ -416,6 +416,42 @@
           "$other": {
             ".validate": false
           }
+        },
+        "count": {
+          "$uid": {
+            ".read": "auth != null && auth.uid == $uid",
+            "$day": {
+              ".write": "auth != null && auth.uid == $uid && $day.matches(/^20[0-9]{6}$/)",
+              ".validate": "newData.isNumber() && newData.val() == (data.exists() ? data.val() : 0) + 1 && newData.val() <= (root.child('qa/' + $room + '/cfg/limit').isNumber() ? root.child('qa/' + $room + '/cfg/limit').val() : 20)"
+            }
+          }
+        },
+        "log": {
+          "$id": {
+            ".write": "auth != null && !data.exists() && newData.child('u').val() == auth.uid",
+            ".validate": "newData.hasChildren(['u', 'n', 'q', 'at'])",
+            "u": {
+              ".validate": "newData.isString()"
+            },
+            "n": {
+              ".validate": "newData.isString() && newData.val().length <= 24"
+            },
+            "q": {
+              ".validate": "newData.isString() && newData.val().length <= 500"
+            },
+            "t": {
+              ".validate": "newData.isString() && newData.val().length <= 80"
+            },
+            "lang": {
+              ".validate": "newData.val() == 'en' || newData.val() == 'si'"
+            },
+            "at": {
+              ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
         }
       }
     }

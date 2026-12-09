@@ -1,0 +1,109 @@
+/* ============================================================
+   EICT Virtual Academy — the AI sir's brain for the Q&A Hall.
+
+   Two engines (sir picks one on the desk, Zoom tab):
+   • 'gemini' (default, free): Google's Gemini through Firebase AI
+     Logic, on the same Firebase project as the site. No API key in
+     this file and no server: Firebase holds the key. Turn it on once
+     in the Firebase console (AI Logic → Get started → Gemini
+     Developer API). Works when sir is offline.
+   • 'server': the class server (Apps Script) with a Claude key.
+
+   Only the question and the language go to the AI — never a name.
+   ============================================================ */
+const V = '11.10.0', G = 'https://www.gstatic.com/firebasejs/' + V + '/firebase-';
+export const SIR_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+
+export function sirPrompt(lang) {
+  return [
+    'You are "Sir", the friendly teacher of EICT Online\'s A/L ICT class in Sri Lanka (the Advanced Level ICT syllabus: data representation, logic gates and Boolean algebra, computer systems, operating systems, data communication and networking, systems analysis and design, databases and SQL, Python programming, web development, IoT, ICT in business and new trends).',
+    'You stand in front of the class at a big whiteboard and answer one student\'s question out loud, like a great teacher.',
+    '',
+    'Shape the answer as a short lesson at the board:',
+    '- 2 to 5 steps. In each step, "say" is what you speak: 2 to 4 short, warm, simple sentences in plain words. It is read aloud by a speech voice, so no markdown, no emojis and no symbols that sound odd when spoken.',
+    '- "write" is what you write on the board during that step: up to 4 short lines of about 40 characters at most (key words, definitions, formulas, truth-table rows such as "A B | Y").',
+    '- "code" is a short code snippet (8 lines at most) when code helps the student, otherwise an empty string.',
+    '- "draw" adds simple diagrams to the drawing area on the right of the board, on a 100 by 100 grid (x to the right, y down). Shapes: "box" (top-left x, y, size w, h, text inside), "circle" (centre x, y, radius w, text inside), "arrow" and "line" (from x, y to x2, y2, optional text), "label" (text at x, y). Set numbers a shape does not use to 0 and unused text to "". Keep every shape inside the grid with space between shapes, and keep text inside a shape to about 12 characters. Sketch what a teacher would: logic gates as labelled boxes joined by arrows, networks as boxes and lines, flowcharts, conversions, small tables made of boxes. Drawings stay on the board for the next steps, so add to them rather than repeating them. A step with nothing to draw has an empty "draw" list.',
+    '- "funny" is one last step: a short, kind, funny example from everyday Sri Lankan life (kottu, three-wheelers, cricket, tuition class, school, the family WhatsApp group...) that makes the idea stick, with a small doodle if it helps.',
+    '- "title" is the topic in a few words. "recap" is one sentence worth remembering.',
+    '',
+    'Be correct for the Sri Lankan A/L ICT syllabus and exam. If the question is unclear, answer its most likely meaning. If it is not about ICT or studies, kindly say so in one short step and suggest a good ICT question instead. Never ask for or repeat personal details.',
+    lang === 'si' ? 'Language: speak and write in Sinhala (සිංහල). Keep technical terms in English where Sri Lankan A/L classes do.'
+                  : 'Language: speak and write in simple English.'
+  ].join('\n');
+}
+
+/* the board's shape, as Firebase AI schema objects */
+function boardSchema(S) {
+  const item = S.object({ properties: {
+    shape: S.enumString({ enum: ['box', 'circle', 'arrow', 'line', 'label'] }),
+    x: S.number(), y: S.number(), w: S.number(), h: S.number(), x2: S.number(), y2: S.number(),
+    text: S.string(), color: S.enumString({ enum: ['white', 'yellow', 'cyan', 'green', 'pink', 'orange'] }) } });
+  const step = S.object({ properties: { say: S.string(), write: S.array({ items: S.string() }), code: S.string(), draw: S.array({ items: item }) } });
+  return S.object({ properties: { title: S.string(), steps: S.array({ items: step }), funny: step, recap: S.string() } });
+}
+
+/* whatever comes back, the board gets something it can draw */
+const str = (v, n) => String(v == null ? '' : v).slice(0, n);
+const num = v => { const x = +v; return isFinite(x) ? Math.max(-10, Math.min(110, x)) : 0; };
+const SHAPES = ['box', 'circle', 'arrow', 'line', 'label'], COLORS = ['white', 'yellow', 'cyan', 'green', 'pink', 'orange'];
+function cleanStep(s) {
+  s = s && typeof s === 'object' ? s : {};
+  return { say: str(s.say, 600), write: (Array.isArray(s.write) ? s.write : []).slice(0, 6).map(x => str(x, 60)), code: str(s.code, 600),
+    draw: (Array.isArray(s.draw) ? s.draw : []).slice(0, 12).filter(d => d && SHAPES.includes(d.shape)).map(d => ({ shape: d.shape,
+      x: num(d.x), y: num(d.y), w: num(d.w), h: num(d.h), x2: num(d.x2), y2: num(d.y2), text: str(d.text, 24), color: COLORS.includes(d.color) ? d.color : 'white' })) };
+}
+export function cleanAnswer(a) {
+  a = a && typeof a === 'object' ? a : {};
+  const steps = (Array.isArray(a.steps) ? a.steps : []).slice(0, 6).map(cleanStep).filter(s => s.say || s.write.length);
+  if (!steps.length) throw new Error('empty');
+  return { title: str(a.title, 80) || 'Your question', steps, funny: cleanStep(a.funny), recap: str(a.recap, 300) };
+}
+
+let AI = null;
+async function gemini() {
+  if (AI) return AI;
+  const [A, M] = await Promise.all([import(G + 'app.js'), import(G + 'ai.js')]);
+  const app = A.getApps().find(x => x.name === 'eict-sir') || A.initializeApp(window.FIREBASE_CONFIG, 'eict-sir');
+  AI = { M, ai: M.getAI(app, { backend: new M.GoogleAIBackend() }) };
+  return AI;
+}
+const why = e => String((e && (e.message || e.code)) || e || '');
+
+/* ask Gemini; tries the next model if one is not available */
+export async function askGemini({ question, lang = 'en', model = '' }) {
+  let G0;
+  try { G0 = await gemini(); } catch (e) { return { ok: false, error: 'net', detail: 'Could not load the AI module.' }; }
+  const { M, ai } = G0, list = [...new Set([model, ...SIR_MODELS].filter(Boolean))];
+  let last = '';
+  for (const m of list) {
+    try {
+      const gm = M.getGenerativeModel(ai, { model: m, systemInstruction: sirPrompt(lang),
+        generationConfig: { responseMimeType: 'application/json', responseSchema: boardSchema(M.Schema), temperature: 0.6, maxOutputTokens: 8192 } });
+      const r = await gm.generateContent(String(question).slice(0, 500));
+      const t = r.response.text();
+      return { ok: true, answer: cleanAnswer(JSON.parse(t)), model: m };
+    } catch (e) {
+      last = why(e); const w = last.replace(/https?:\/\/\S+/g, ' ');            /* the URL says generateContent, firebasevertexai… — not a reason */
+      if (/not found|\b404\b|is not supported|no longer available|unknown model/i.test(w)) continue;     /* that model is gone: next one */
+      if (/quota|\b429\b|resource.?exhausted|rate.?limit|too many requests/i.test(w)) return { ok: false, error: 'busy', detail: last };
+      if (/not been used|disabled|not enabled|api-not-enabled|permission|\b403\b|billing|AI Logic|Firebase AI/i.test(w)) return { ok: false, error: 'setup', detail: last };
+      if (/safety|blocked|recitation/i.test(w)) return { ok: false, error: 'refusal', detail: last };
+      if (/json|unexpected token|empty|max.?tokens/i.test(w)) return { ok: false, error: 'long', detail: last };
+      return { ok: false, error: 'ai', detail: last };
+    }
+  }
+  return { ok: false, error: 'setup', detail: 'None of the Gemini models answered: ' + last };
+}
+
+/* the old way: the Apps Script class server with a Claude key */
+export async function askServer({ server, token, question, lang }) {
+  try { const r = await fetch(server, { method: 'POST', body: JSON.stringify({ action: 'qa', token, question, lang }) }); return await r.json(); }
+  catch (e) { return { ok: false, error: 'net' }; }
+}
+
+export async function askSir(cfg, { question, lang, token }) {
+  cfg = cfg || {};
+  if (cfg.engine === 'server') return cfg.server ? askServer({ server: cfg.server, token, question, lang }) : { ok: false, error: 'server' };
+  return askGemini({ question, lang, model: cfg.model || '' });
+}

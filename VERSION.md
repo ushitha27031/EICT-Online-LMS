@@ -16,6 +16,19 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
 
 ---
 
+**5.11.0** (9 Dec 2026) — **Q&A Hall: free AI sir (Gemini)**:
+- The AI sir answers with **Google Gemini through Firebase AI Logic**: free, no API key in the site,
+  no Apps Script server, and it works when sir is offline. Same board answers: notes, diagrams,
+  a funny example, the student's chosen voice, first come first served.
+- Only the question and the language go to the AI, never a name. If a Gemini model is retired,
+  the next one is tried.
+- **Sir's desk → Zoom → Q&A Hall**: choose *Gemini (free)* or *Claude (class server)*, questions per
+  student per day (20), a model name if needed, **Ask the AI sir** test with clear set-up messages,
+  and **What students asked lately**.
+- Clear messages for students when the free limit is used up or the AI is not switched on.
+- **Needs:** Firebase console → AI Logic → Get started → **Gemini Developer API** (once), and
+  republish the **Realtime Database rules** (new `qa/count`, `qa/log`).
+
 **5.10.1** (9 Dec 2026) — **Checkpoint: marks for papers given by hand, nothing for the student to do**:
 - A student in a sitting who gave you the paper by hand is under **⏳ No answer yet**. Enter the marks,
   **📎 Upload marked sheet**, **📨 Send**. The card now says so; the student does nothing.

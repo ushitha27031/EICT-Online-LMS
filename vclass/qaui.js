@@ -14,12 +14,14 @@
      stage    { u, n, q, lang, a, at }      the answer everyone watches
    ============================================================ */
 import { createQAHall, SEAT_ORDER } from './qahall.js';
+import { askSir } from './sirai.js';
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const store = { get(k, d) { try { const v = localStorage.getItem('vc.qa.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('vc.qa.' + k, JSON.stringify(v)); } catch (e) {} } };
 const STALE = 240000;                                           /* a turn nobody finishes is free again after 4 minutes */
 const ERR = {
   notset: "Sir's AI isn't switched on yet. (Sir: add the Claude API key on the class server.)", off: 'Sir has switched the AI answers off for now.',
+  setup: "Sir's AI isn't switched on yet. (Sir: Firebase console → AI Logic → Get started → Gemini Developer API.)",
   limit: "You've asked your questions for today. Come back tomorrow!", student: 'Only EICT students can ask sir here.', busy: 'Sir is busy right now — try again in a minute.',
   refusal: "Sir can't answer that one. Try an ICT question!", long: 'That answer got too long — try a shorter question.', ai: 'Something went wrong. Try asking again.',
   empty: 'Type a question first.', signin: 'Please sign in again.', server: "Sir's class server isn't set up yet.", net: 'Could not reach sir. Check your internet.',
@@ -140,7 +142,7 @@ export async function openQA(ctx) {
   $('.qa-ask').onsubmit = async e => {
     e.preventDefault();
     if (S.cfg.open === false) return toast('Sir has closed the Q&A hall for now.');
-    if (!S.cfg.server) return toast(ERR.server);
+    if (S.cfg.engine === 'server' && !S.cfg.server) return toast(ERR.server);
     const q = $('.qa-ask textarea').value.replace(/\s+/g, ' ').trim();
     if (q.length < 3) { $('.qa-ask textarea').focus(); return toast(ERR.empty); }
     try { await R.set(ref('queue/' + uid), { n: me.n, q: q.slice(0, 500), lang: $('.qa-lang').value, at: now() }); $('.qa-ask textarea').value = ''; toast('Your hand is up! Sir answers in order.'); }
@@ -160,8 +162,14 @@ export async function openQA(ctx) {
       if (!r.committed) { claiming = false; return; }
       R.onDisconnect(ref('turn')).remove();
       await R.remove(ref('queue/' + uid));
-      const ans = await askServer(mine.q, mine.lang || 'en');
-      if (!ans.ok) { toast(ERR[ans.error] || ERR.ai, 6000); await release(); return; }
+      const gem = S.cfg.engine !== 'server';
+      /* the free engine counts questions here (the class server counts its own) */
+      if (gem) { const c = await R.get(ref(`count/${uid}/${dayKey()}`)); if ((c.val() || 0) >= limit()) { toast(ERR.limit, 6000); await release(); claiming = false; return; } }
+      const ans = await askSir(S.cfg, { question: mine.q, lang: mine.lang || 'en', token: await user.getIdToken() });
+      if (!ans.ok) { if (ans.detail) console.warn('AI sir:', ans.error, ans.detail); toast(ERR[ans.error] || ERR.ai, 6000); await release(); claiming = false; return; }
+      if (gem) { try { await R.runTransaction(ref(`count/${uid}/${dayKey()}`), n => (n || 0) + 1); } catch (e) {}
+        const left = limit() - ((await R.get(ref(`count/${uid}/${dayKey()}`))).val() || 0); ans.left = left; }
+      try { await R.push(ref('log'), { u: uid, n: me.n, q: mine.q.slice(0, 500), t: String(ans.answer.title || '').slice(0, 80), lang: mine.lang || 'en', at: now() }); } catch (e) {}
       await R.set(ref('stage'), { u: uid, n: me.n, q: mine.q, lang: mine.lang || 'en', a: JSON.stringify(ans.answer).slice(0, 30000), at: now() });
       await R.update(ref('turn'), { phase: 'answer' });
       if (ans.left != null && ans.left < 4) toast(`You can ask ${ans.left} more question${ans.left === 1 ? '' : 's'} today.`);
@@ -171,12 +179,8 @@ export async function openQA(ctx) {
     claiming = false;
   }
   async function release() { try { await R.onDisconnect(ref('turn')).cancel(); await R.remove(ref('turn')); } catch (e) {} }
-  async function askServer(question, lang) {
-    try {
-      const r = await fetch(S.cfg.server, { method: 'POST', body: JSON.stringify({ action: 'qa', token: await user.getIdToken(), question, lang }) });
-      return await r.json();
-    } catch (e) { return { ok: false, error: 'net' }; }
-  }
+  const limit = () => Math.max(1, +S.cfg.limit || 20);
+  const dayKey = () => new Date(now() + 5.5 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '');   /* Sri Lanka day */
 
   /* ---------- the answer: sir writes, draws and talks ---------- */
   let showId = 0;

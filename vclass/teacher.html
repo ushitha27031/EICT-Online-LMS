@@ -208,11 +208,19 @@ th{color:var(--dim);font-weight:600;font-size:12.5px;text-transform:uppercase;le
           <div class="btns"><button class="btn primary" id="zSave">Save</button><button class="btn" id="zTest">Test the server</button></div>
           <p class="small" id="zMsg"></p>
           <h3>🎤 Q&amp;A Hall — the AI sir</h3>
-          <p class="small muted">Students ask in the campus's Q&amp;A Hall; Claude answers as you would, at the board. Needs <b>ANTHROPIC_API_KEY</b> in the class server's Script properties (see the server file). Every question is saved in a Google Sheet, "EICT Q&amp;A log".</p>
+          <p class="small muted">Students ask in the campus's Q&amp;A Hall; the AI sir answers at the board, any time — even when you are offline.</p>
           <div class="checks"><label><input type="checkbox" id="qaOpen"> Q&amp;A Hall open for students</label></div>
+          <label>Who answers<select id="qaEngine">
+            <option value="gemini">Gemini — free, through Firebase (no key, no server)</option>
+            <option value="server">Claude — through the class server (paid API key)</option></select></label>
+          <p class="small muted" id="qaHow"></p>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px"><label>Questions per student per day<input id="qaLimit" type="number" min="1" max="200" value="20"></label>
+            <label>Gemini model (leave empty for the default)<input id="qaModel" placeholder="gemini-2.5-flash"></label></div>
+          <div class="btns"><button class="btn ghost" id="qaSave">Save Q&amp;A settings</button></div>
           <label>Test question<input id="qaTestQ" value="What is a NAND gate and why is it called universal?"></label>
           <div class="btns"><button class="btn" id="qaTest">Ask the AI sir</button></div>
           <p class="small" id="qaMsg"></p>
+          <details><summary class="small">What students asked lately</summary><div id="qaLog" class="small"></div></details>
         </div>
         <div class="box">
           <h3>Meeting number &amp; passcode</h3>

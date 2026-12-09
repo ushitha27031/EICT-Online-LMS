@@ -151,9 +151,15 @@ A fifth door in the campus (and **🎤 Q&A Hall** on the map). The hall is a **h
 - **🔊 Voice**: each student picks the voice sir speaks with (from the voices on their device), the speed, or turns the voice off and reads the captions.
 - **📋 Board** zooms the camera onto the whole board; tap again to go back to your seat.
 
-**How it works.** The answer comes from Claude (Anthropic's AI) through the class server, which checks that the student is signed in and approved, keeps a daily limit, and saves every question and answer in a Google Sheet called **EICT Q&A log** in sir's Drive. The API key is only in the server's Script properties.
+**Who answers** (Sir's desk → Zoom → Q&A Hall → *Who answers*):
+- **Gemini — free (the default).** Google's Gemini through **Firebase AI Logic**, on the same Firebase project as the site: no API key in the code, no server, no card. Works any time, also when sir is offline. On the free plan Google may use the questions to improve its AI; only the question and the language are sent, never a name. If one Gemini model is retired, the next one is tried (or type a model name on the desk).
+- **Claude — through the class server** (paid Anthropic API key in the server's Script properties; also logs to the Google Sheet **EICT Q&A log**).
 
-**Set-up:** add `ANTHROPIC_API_KEY` to the Script properties (3.3), paste the new `server/vclass.gs.txt`, then **Deploy → Manage deployments → ✏️ → Version: New version → Deploy** (the URL stays the same). Republish the Realtime Database rules (they have a new `qa` part). On **Sir's desk → Zoom**, press **Save** once (the hall gets the server URL), tick **Q&A Hall open**, and press **Ask the AI sir** to test.
+Each student can ask **20 questions a day** (change it on the desk). The desk lists **what students asked lately**.
+
+**Set-up for Gemini (once, about 2 minutes):** Firebase console → project **eict-60955** → **AI Logic** (under Build / AI) → **Get started** → choose **Gemini Developer API** → follow the steps (it switches on the API; no billing). Republish the Realtime Database rules (new `qa/count` and `qa/log` parts). On **Sir's desk → Zoom**, tick **Q&A Hall open**, press **Save Q&A settings**, then **Ask the AI sir** to test.
+
+**Set-up for Claude (optional):** add `ANTHROPIC_API_KEY` to the Script properties (3.3), paste the new `server/vclass.gs.txt`, **Deploy → Manage deployments → ✏️ → Version: New version → Deploy**, then choose *Claude* under *Who answers*.
 
 ## 5. Devices
 

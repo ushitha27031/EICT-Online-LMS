@@ -9,7 +9,7 @@
    Claude bumps V, DATE and NOTE with every update.
    ============================================================ */
 (function () {
-  var V = '5.10.1', DATE = '2026-12-09', NOTE = 'Checkpoint: a student who gave sir the paper by hand needs to do nothing. Sir enters the marks under No answer yet, uploads the marked paper and sends. A student without a student number is flagged before sending.';
+  var V = '5.11.0', DATE = '2026-12-09', NOTE = 'Q&A Hall: the AI sir now answers for free with Google Gemini through Firebase — no API key, no server, any time, even when sir is offline. 20 questions per student per day, and sir sees what was asked.';
   window.EICT_VERSION = V;
   var me = document.currentScript && document.currentScript.src;
   var day = new Date(DATE + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
