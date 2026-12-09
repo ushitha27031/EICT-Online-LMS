@@ -12,7 +12,8 @@
    Only the question and the language go to the AI — never a name.
    ============================================================ */
 const V = '11.10.0', G = 'https://www.gstatic.com/firebasejs/' + V + '/firebase-';
-export const SIR_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+/* tried in order; Google retires models, so a retired one is skipped and the replacement its error names is tried too */
+export const SIR_MODELS = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
 
 export function sirPrompt(lang) {
   return [
@@ -109,7 +110,8 @@ export async function askGemini({ question, lang = 'en', model = '', appCheck = 
   try { G0 = await gemini(String(appCheck || '').trim(), appCheckType); } catch (e) { return { ok: false, error: 'net', detail: 'Could not load the AI module: ' + why(e) }; }
   const { M, ai } = G0, list = [...new Set([model, ...SIR_MODELS].filter(Boolean))], q = String(question).slice(0, 500);
   let last = '';
-  for (const m of list) {
+  for (let mi = 0; mi < list.length && mi < 8; mi++) {
+    const m = list[mi];
     let acRetry = G0.appCheck;                                                /* one more go if App Check was not ready */
     for (let pass = 0, strict = true; pass < 3; pass++) {
       try {
@@ -120,7 +122,9 @@ export async function askGemini({ question, lang = 'en', model = '', appCheck = 
         return { ok: true, answer: cleanAnswer(parseLoose(r.response.text())), model: m, strict };
       } catch (e) {
         last = why(e); const k = kind(last.replace(/https?:\/\/\S+/g, ' '));   /* the URL says generateContent, firebasevertexai… — not a reason */
-        if (k === 'model') break;                                              /* that model is gone: next one */
+        if (k === 'model') {                                                   /* that model is gone: its suggested replacement, then the next one */
+          const sug = /use (?:models\/)?(gemini-[a-z0-9.\-]+)/i.exec(last); if (sug && !list.includes(sug[1])) list.splice(mi + 1, 0, sug[1]);
+          break; }
         if (k === 'busy') return { ok: false, error: 'busy', detail: last };
         if (k === 'appcheck' && acRetry) { acRetry = false; await new Promise(r => setTimeout(r, 1500)); continue; }
         if (k === 'appcheck') return { ok: false, error: G0.appCheck ? 'appcheck2' : 'appcheck', detail: last };
@@ -131,7 +135,7 @@ export async function askGemini({ question, lang = 'en', model = '', appCheck = 
       }
     }
   }
-  return { ok: false, error: 'setup', detail: 'None of the Gemini models answered: ' + last };
+  return { ok: false, error: 'model', detail: 'None of the Gemini models answered (' + list.join(', ') + '): ' + last };
 }
 
 /* the old way: the Apps Script class server with a Claude key */
