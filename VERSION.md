@@ -16,6 +16,16 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
 
 ---
 
+**5.12.0** (9 Dec 2026) — **Q&A Hall: App Check for the AI sir**:
+- Firebase now checks that questions to Gemini come from this website (App Check), and enforces it for
+  AI Logic from 21 Jan 2027. Without it the hall shows *Firebase App Check token is invalid*.
+- Sir's desk → Zoom → Q&A Hall: a box for the **reCAPTCHA v3 site key**, with the steps. The page then
+  gets an App Check token with reCAPTCHA (invisible to students) and sends it with every question.
+- Clear messages when the key is missing or Firebase does not accept it.
+- **Needs (once):** a reCAPTCHA v3 key (google.com/recaptcha/admin, domains eictonline.com and
+  ushitha27031.github.io): site key on the desk, secret key in Firebase → App Check → eict-site.
+- No rule changes.
+
 **5.11.2** (9 Dec 2026) — **Q&A Hall: answers even when Gemini rejects the format**:
 - If Gemini rejects the board's answer format (or its reply is not clean), the same model is asked
   again with the format described in words, and the reply is read even with extra text around it.

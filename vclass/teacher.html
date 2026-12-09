@@ -216,6 +216,13 @@ th{color:var(--dim);font-weight:600;font-size:12.5px;text-transform:uppercase;le
           <p class="small muted" id="qaHow"></p>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px"><label>Questions per student per day<input id="qaLimit" type="number" min="1" max="200" value="20"></label>
             <label>Gemini model (leave empty for the default)<input id="qaModel" placeholder="gemini-2.5-flash"></label></div>
+          <label>reCAPTCHA v3 site key — for App Check (Gemini only)<input id="qaAppCheck" placeholder="6Le…" autocomplete="off"></label>
+          <details class="small"><summary>How to get it (once, about 5 minutes)</summary><ol style="margin:6px 0 0;padding-left:18px">
+            <li>Open <b>google.com/recaptcha/admin/create</b> → Label <i>EICT</i> → type <b>Score based (v3)</b> → Domains: <b>eictonline.com</b> and <b>ushitha27031.github.io</b> → Submit.</li>
+            <li>Copy the <b>Site key</b> into the box above and press <b>Save Q&amp;A settings</b>.</li>
+            <li>Firebase console → <b>App Check</b> → <b>Apps</b> → <b>eict-site</b> → <b>reCAPTCHA</b> → paste the <b>Secret key</b> → Save.</li>
+            <li>App Check → <b>APIs</b> → <b>Firebase AI Logic API</b> → <b>Enforce</b> (Firebase does it by itself from 21 Jan 2027).</li>
+            <li>Press <b>Ask the AI sir</b> below to test.</li></ol></details>
           <div class="btns"><button class="btn ghost" id="qaSave">Save Q&amp;A settings</button></div>
           <label>Test question<input id="qaTestQ" value="What is a NAND gate and why is it called universal?"></label>
           <div class="btns"><button class="btn" id="qaTest">Ask the AI sir</button></div>
