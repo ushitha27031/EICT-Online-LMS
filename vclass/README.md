@@ -159,6 +159,8 @@ Each student can ask **20 questions a day** (change it on the desk). The desk li
 
 **Set-up for Gemini (once, about 2 minutes):** Firebase console → project **eict-60955** → **AI Logic** (under Build / AI) → **Get started** → choose **Gemini Developer API** → follow the steps (it switches on the API; no billing). Republish the Realtime Database rules (new `qa/count` and `qa/log` parts). On **Sir's desk → Zoom**, tick **Q&A Hall open**, press **Save Q&A settings**, then **Ask the AI sir** to test.
 
+**App Check (needed for Gemini):** Firebase only answers questions that come from this website. Once: open **google.com/recaptcha/admin/create** → type **Score based (v3)** → domains **eictonline.com** and **ushitha27031.github.io** → Submit. Paste the **Site key** on the desk (Q&A Hall → reCAPTCHA site key → Save). In Firebase → **App Check** → **Apps** → **eict-site** → **reCAPTCHA** → paste the **Secret key** → Save. Then App Check → **APIs** → **Firebase AI Logic API** → **Enforce** (Firebase enforces it by itself from 21 Jan 2027).
+
 **Set-up for Claude (optional):** add `ANTHROPIC_API_KEY` to the Script properties (3.3), paste the new `server/vclass.gs.txt`, **Deploy → Manage deployments → ✏️ → Version: New version → Deploy**, then choose *Claude* under *Who answers*.
 
 ## 5. Devices

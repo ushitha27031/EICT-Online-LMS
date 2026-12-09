@@ -60,12 +60,16 @@ export function cleanAnswer(a) {
   return { title: str(a.title, 80) || 'Your question', steps, funny: cleanStep(a.funny), recap: str(a.recap, 300) };
 }
 
+/* App Check: Firebase only lets requests from this website reach Gemini (enforced for AI Logic
+   from 21 Jan 2027). The reCAPTCHA v3 site key is public; sir pastes it on the desk. Set up once
+   per page, before the first question. */
 let AI = null;
-async function gemini() {
+async function gemini(siteKey) {
   if (AI) return AI;
   const [A, M] = await Promise.all([import(G + 'app.js'), import(G + 'ai.js')]);
   const app = A.getApps().find(x => x.name === 'eict-sir') || A.initializeApp(window.FIREBASE_CONFIG, 'eict-sir');
-  AI = { M, ai: M.getAI(app, { backend: new M.GoogleAIBackend() }) };
+  if (siteKey) { const C = await import(G + 'app-check.js'); C.initializeAppCheck(app, { provider: new C.ReCaptchaV3Provider(siteKey), isTokenAutoRefreshEnabled: true }); }
+  AI = { M, ai: M.getAI(app, { backend: new M.GoogleAIBackend() }), appCheck: !!siteKey };
   return AI;
 }
 const why = e => String((e && (e.message || e.code)) || e || '');
@@ -87,6 +91,7 @@ export const shortWhy = d => String(d || '').replace(/https?:\/\/\S+/g, '').repl
 
 function kind(w) {
   if (/not found|\b404\b|is not supported|no longer available|unknown model/i.test(w)) return 'model';
+  if (/app.?check|recaptcha/i.test(w)) return 'appcheck';
   if (/quota|\b429\b|resource.?exhausted|rate.?limit|too many requests/i.test(w)) return 'busy';
   if (/not been used|disabled|not enabled|api-not-enabled|permission|\b403\b|billing|AI Logic|Firebase AI|api key/i.test(w)) return 'setup';
   if (/safety|blocked|recitation/i.test(w)) return 'refusal';
@@ -95,9 +100,9 @@ function kind(w) {
 
 /* ask Gemini: with the board's schema first; if Gemini rejects the schema or the reply is not
    clean JSON, the same model again with the shape in words; a missing model → the next one */
-export async function askGemini({ question, lang = 'en', model = '' }) {
+export async function askGemini({ question, lang = 'en', model = '', appCheck = '' }) {
   let G0;
-  try { G0 = await gemini(); } catch (e) { return { ok: false, error: 'net', detail: 'Could not load the AI module: ' + why(e) }; }
+  try { G0 = await gemini(String(appCheck || '').trim()); } catch (e) { return { ok: false, error: 'net', detail: 'Could not load the AI module: ' + why(e) }; }
   const { M, ai } = G0, list = [...new Set([model, ...SIR_MODELS].filter(Boolean))], q = String(question).slice(0, 500);
   let last = '';
   for (const m of list) {
@@ -112,6 +117,7 @@ export async function askGemini({ question, lang = 'en', model = '' }) {
         last = why(e); const k = kind(last.replace(/https?:\/\/\S+/g, ' '));   /* the URL says generateContent, firebasevertexai… — not a reason */
         if (k === 'model') break;                                              /* that model is gone: next one */
         if (k === 'busy') return { ok: false, error: 'busy', detail: last };
+        if (k === 'appcheck') return { ok: false, error: G0.appCheck ? 'appcheck2' : 'appcheck', detail: last };
         if (k === 'setup') return { ok: false, error: 'setup', detail: last };
         if (k === 'refusal') return { ok: false, error: 'refusal', detail: last };
         if (!strict) return { ok: false, error: /json|unexpected|empty|max.?tokens/i.test(last) ? 'long' : 'ai', detail: last };
@@ -131,5 +137,5 @@ export async function askServer({ server, token, question, lang }) {
 export async function askSir(cfg, { question, lang, token }) {
   cfg = cfg || {};
   if (cfg.engine === 'server') return cfg.server ? askServer({ server: cfg.server, token, question, lang }) : { ok: false, error: 'server' };
-  return askGemini({ question, lang, model: cfg.model || '' });
+  return askGemini({ question, lang, model: cfg.model || '', appCheck: cfg.appcheck || '' });
 }

@@ -390,22 +390,24 @@ const QA_HOW = { gemini: 'Free. Turn it on once: <b>Firebase console → your pr
 function qaHow() { $('#qaHow').innerHTML = QA_HOW[$('#qaEngine').value] || ''; }
 function watchQA() {
   R.onValue(R.ref(db, 'qa/main/cfg'), s => { QACFG = s.val() || {}; $('#qaOpen').checked = QACFG.open !== false;
-    if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#qaLimit,#qaModel,#qaEngine')) return;
-    $('#qaEngine').value = QACFG.engine === 'server' ? 'server' : 'gemini'; $('#qaLimit').value = QACFG.limit || 20; $('#qaModel').value = QACFG.model || ''; qaHow(); }, () => {});
+    if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#qaLimit,#qaModel,#qaEngine,#qaAppCheck')) return;
+    $('#qaEngine').value = QACFG.engine === 'server' ? 'server' : 'gemini'; $('#qaLimit').value = QACFG.limit || 20; $('#qaModel').value = QACFG.model || ''; $('#qaAppCheck').value = QACFG.appcheck || ''; qaHow(); }, () => {});
   R.onValue(R.query(R.ref(db, 'qa/main/log'), R.limitToLast(30)), s => { const L = []; s.forEach(c => { L.unshift(c.val()); });
     $('#qaLog').innerHTML = L.length ? L.map(x => `<div style="padding:4px 0;border-top:1px solid var(--wire)"><b>${esc(x.n)}</b>: ${esc(x.q)}${x.t ? ` <span class="muted">→ ${esc(x.t)}</span>` : ''} <span class="muted">· ${new Date(x.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span></div>`).join('') : '<p class="muted">No questions yet.</p>'; }, () => {});
 }
 $('#qaEngine').onchange = qaHow;
 $('#qaSave').onclick = e => act(e.target, () => R.update(R.ref(db, 'qa/main/cfg'), { engine: $('#qaEngine').value, limit: Math.max(1, Math.min(200, Math.round(+$('#qaLimit').value || 20))),
-  model: $('#qaModel').value.trim() || null, server: QACFG.server || ST.server || null }), 'Q&A settings saved.');
+  model: $('#qaModel').value.trim() || null, appcheck: $('#qaAppCheck').value.trim() || null, server: QACFG.server || ST.server || null }), 'Q&A settings saved.');
 $('#qaOpen').onchange = e => act(null, () => R.update(R.ref(db, 'qa/main/cfg'), { open: e.target.checked, server: QACFG.server || ST.server || null }), e.target.checked ? 'The Q&A Hall is open.' : 'The Q&A Hall is closed.');
 $('#qaTest').onclick = e => act(e.target, async () => {
   $('#qaMsg').textContent = 'Asking… (this can take up to a minute)';
   const eng = $('#qaEngine').value;
   const r = eng === 'server' ? await post('qa', { question: $('#qaTestQ').value, lang: 'en' })
-    : await (await import('./sirai.js')).askGemini({ question: $('#qaTestQ').value, lang: 'en', model: $('#qaModel').value.trim() });
+    : await (await import('./sirai.js')).askGemini({ question: $('#qaTestQ').value, lang: 'en', model: $('#qaModel').value.trim(), appCheck: $('#qaAppCheck').value.trim() });
   const SAY = { notset: 'No ANTHROPIC_API_KEY on the class server yet.', setup: 'Gemini is not switched on yet: Firebase console → AI Logic → Get started → Gemini Developer API.',
-    busy: 'The free limit is used up for now — try again later.', net: "Could not load Google's AI module. Check the internet and reload this page.",
+    busy: 'The free limit is used up for now — try again later.',
+    appcheck: 'Firebase wants App Check: get a reCAPTCHA v3 site key (steps above), paste it, Save, then reload this page and test again.',
+    appcheck2: 'App Check did not accept this page: check the Secret key is saved in Firebase → App Check → eict-site, and this site\'s domain is in the reCAPTCHA key. Then reload and test.', net: "Could not load Google's AI module. Check the internet and reload this page.",
     refusal: 'Gemini would not answer that question. Try an ICT question.', long: 'The answer came back cut short. Try again.', server: 'No class server URL saved yet.', ai: 'Gemini gave an error.' };
   if (!r.ok) { $('#qaMsg').innerHTML = `<span class="bad">✗ ${esc(SAY[r.error] || r.error)}${r.detail ? ' <span class="muted">(' + esc(String(r.detail).slice(0, 200)) + ')</span>' : ''}</span>`; return; }
   const a = r.answer || {};

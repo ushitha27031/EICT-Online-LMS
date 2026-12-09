@@ -9,7 +9,7 @@
    Claude bumps V, DATE and NOTE with every update.
    ============================================================ */
 (function () {
-  var V = '5.11.2', DATE = '2026-12-09', NOTE = 'Q&A Hall: if Gemini refuses the answer format, sir asks again in a simpler way, so answers still come. When something goes wrong, the hall shows the reason, and it is listed on sir\'s desk.';
+  var V = '5.12.0', DATE = '2026-12-09', NOTE = 'Q&A Hall: App Check for the free Gemini AI sir. Sir pastes a free reCAPTCHA v3 site key on the desk; then Firebase accepts the questions (it enforces App Check for AI Logic from 21 Jan 2027).';
   window.EICT_VERSION = V;
   var me = document.currentScript && document.currentScript.src;
   var day = new Date(DATE + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
