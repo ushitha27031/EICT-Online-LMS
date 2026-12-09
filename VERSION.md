@@ -16,6 +16,17 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
 
 ---
 
+**5.10.0** (9 Dec 2026) — **Checkpoint papers handed in by hand**:
+- Answer sheets → **📝 Add papers handed in by hand**: search and tick the students who gave you the
+  paper itself, then **Add to the list**. They go to **📥 To mark** with **📄 ON PAPER**, even if
+  they were not in a sitting.
+- Enter MCQ, Structured and Essay as usual, then **📎 Upload marked paper**: a PDF, or photos of
+  each page (they are put into one PDF, in order). It goes to your Drive → Marked sheets.
+- **Send** works like any other sheet: one ranking with everyone, and the student sees the marks
+  and **See your marked answer sheet**.
+- **✕ Not handed in** takes a student off the list if they were added by mistake.
+- No rule changes.
+
 **5.9.0** (9 Dec 2026) — **Checkpoint marks the A/L way**:
 - Sir enters three marks: **MCQ /50**, **Structured /40**, **Essay /60**.
   Final mark = MCQ + (Structured + Essay) ÷ 2 = **out of 100**. The total updates as you type.
