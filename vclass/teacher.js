@@ -405,7 +405,8 @@ $('#qaTest').onclick = e => act(e.target, async () => {
   const r = eng === 'server' ? await post('qa', { question: $('#qaTestQ').value, lang: 'en' })
     : await (await import('./sirai.js')).askGemini({ question: $('#qaTestQ').value, lang: 'en', model: $('#qaModel').value.trim() });
   const SAY = { notset: 'No ANTHROPIC_API_KEY on the class server yet.', setup: 'Gemini is not switched on yet: Firebase console → AI Logic → Get started → Gemini Developer API.',
-    busy: 'The free limit is used up for now — try again later.' };
+    busy: 'The free limit is used up for now — try again later.', net: "Could not load Google's AI module. Check the internet and reload this page.",
+    refusal: 'Gemini would not answer that question. Try an ICT question.', long: 'The answer came back cut short. Try again.', server: 'No class server URL saved yet.', ai: 'Gemini gave an error.' };
   if (!r.ok) { $('#qaMsg').innerHTML = `<span class="bad">✗ ${esc(SAY[r.error] || r.error)}${r.detail ? ' <span class="muted">(' + esc(String(r.detail).slice(0, 200)) + ')</span>' : ''}</span>`; return; }
   const a = r.answer || {};
   $('#qaMsg').innerHTML = `<span class="ok">✓ ${esc(a.title || '')}</span>${r.model ? ` <span class="muted">(${esc(r.model)})</span>` : ''} — ${(a.steps || []).length} steps on the board, then a funny example: <i>${esc((a.funny || {}).say || '')}</i>`;

@@ -21,6 +21,7 @@ const store = { get(k, d) { try { const v = localStorage.getItem('vc.qa.' + k); 
 const STALE = 240000;                                           /* a turn nobody finishes is free again after 4 minutes */
 const ERR = {
   notset: "Sir's AI isn't switched on yet. (Sir: add the Claude API key on the class server.)", off: 'Sir has switched the AI answers off for now.',
+  rules: "The Q&A Hall needs sir to update the database rules. (Sir: publish the new Realtime Database rules.)",
   setup: "Sir's AI isn't switched on yet. (Sir: Firebase console → AI Logic → Get started → Gemini Developer API.)",
   limit: "You've asked your questions for today. Come back tomorrow!", student: 'Only EICT students can ask sir here.', busy: 'Sir is busy right now — try again in a minute.',
   refusal: "Sir can't answer that one. Try an ICT question!", long: 'That answer got too long — try a shorter question.', ai: 'Something went wrong. Try asking again.',
@@ -164,7 +165,9 @@ export async function openQA(ctx) {
       await R.remove(ref('queue/' + uid));
       const gem = S.cfg.engine !== 'server';
       /* the free engine counts questions here (the class server counts its own) */
-      if (gem) { const c = await R.get(ref(`count/${uid}/${dayKey()}`)); if ((c.val() || 0) >= limit()) { toast(ERR.limit, 6000); await release(); claiming = false; return; } }
+      /* the daily count needs the newest database rules; without them sir still answers */
+      if (gem) { let n = 0; try { n = (await R.get(ref(`count/${uid}/${dayKey()}`))).val() || 0; } catch (e) { console.warn('Q&A count:', e.code || e.message); }
+        if (n >= limit()) { toast(ERR.limit, 6000); await release(); claiming = false; return; } }
       const ans = await askSir(S.cfg, { question: mine.q, lang: mine.lang || 'en', token: await user.getIdToken() });
       if (!ans.ok) { if (ans.detail) console.warn('AI sir:', ans.error, ans.detail); toast(ERR[ans.error] || ERR.ai, 6000); await release(); claiming = false; return; }
       if (gem) { try { await R.runTransaction(ref(`count/${uid}/${dayKey()}`), n => (n || 0) + 1); } catch (e) {}
@@ -175,7 +178,7 @@ export async function openQA(ctx) {
       if (ans.left != null && ans.left < 4) toast(`You can ask ${ans.left} more question${ans.left === 1 ? '' : 's'} today.`);
       /* the turn ends when my screen finishes the answer (see present), or after 4 minutes */
       setTimeout(() => { if (S.turn && S.turn.u === uid) release(); }, STALE);
-    } catch (x) { toast(ERR.net); await release(); }
+    } catch (x) { console.warn('Q&A turn:', x && (x.code || x.message)); toast(/permission/i.test(String(x && (x.code || x.message))) ? ERR.rules : ERR.net); await release(); }
     claiming = false;
   }
   async function release() { try { await R.onDisconnect(ref('turn')).cancel(); await R.remove(ref('turn')); } catch (e) {} }
