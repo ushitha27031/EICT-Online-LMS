@@ -16,6 +16,14 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
 
 ---
 
+**5.12.2** (9 Dec 2026) — **Q&A Hall: current Gemini model**:
+- Google retired the Gemini 2.x models the AI sir used. It now tries **gemini-3.8-flash** first, then
+  *gemini-flash-latest*, and when Google says a model is retired, it tries the replacement named in
+  that message by itself.
+- If no model answers, the message says so (and sir can type a model on the desk) instead of
+  "not switched on".
+- No rule changes.
+
 **5.12.1** (9 Dec 2026) — **Q&A Hall: App Check with Fraud Defense**:
 - Firebase now registers web apps with **Google Cloud Fraud Defense** (formerly reCAPTCHA Enterprise);
   classic reCAPTCHA v3 is deprecated there. The AI sir now uses the Fraud Defense site key by default

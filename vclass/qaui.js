@@ -24,6 +24,7 @@ const ERR = {
   rules: "The Q&A Hall needs sir to update the database rules. (Sir: publish the new Realtime Database rules.)",
   appcheck: "Sir's AI needs one more lock set up. (Sir: desk → Zoom → Q&A Hall → App Check site key.)",
   appcheck2: "Firebase did not accept this browser yet. Reload the page and ask again. (Sir: check the App Check set-up.)",
+  model: "Sir's AI model is not available right now. (Sir: desk → Zoom → Q&A Hall → Gemini model.)",
   setup: "Sir's AI isn't switched on yet. (Sir: Firebase console → AI Logic → Get started → Gemini Developer API.)",
   limit: "You've asked your questions for today. Come back tomorrow!", student: 'Only EICT students can ask sir here.', busy: 'Sir is busy right now — try again in a minute.',
   refusal: "Sir can't answer that one. Try an ICT question!", long: 'That answer got too long — try a shorter question.', ai: 'Something went wrong. Try asking again.',
