@@ -9,7 +9,7 @@
    Claude bumps V, DATE and NOTE with every update.
    ============================================================ */
 (function () {
-  var V = '5.14.0', DATE = '2026-12-10', NOTE = 'Notifications by group: sir sends announcements and class reminders to English or Sinhala medium × Live, Private (one to one) or All. Each student adds only their own group\'s Class news topic, so a live student never gets private-class news and the other way round.';
+  var V = '5.14.1', DATE = '2026-12-10', NOTE = 'Removing a weekly mark (Admin → Weekly marks → Remove) now also takes back its coins, puts the answer sheet back in the "waiting to be marked" list, and can send the student a "please ignore that mark" note on the phone.';
   window.EICT_VERSION = V;
   var me = document.currentScript && document.currentScript.src;
   var day = new Date(DATE + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
