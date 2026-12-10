@@ -130,6 +130,21 @@
     } catch (e) { return { ok: false, why: e.message }; }
   }
 
+  /* a mark sent by mistake: tell the student on the same topic */
+  async function undo(code, week, title) {
+    try {
+      if (!(await ready())) return { ok: false, why: 'not signed in' };
+      const c = await cfg(); if (!c.marks.on) return { ok: false, why: 'marks notifications are off' };
+      const q = await F.getDocs(F.query(F.collection(FB.db, 'alerts'), F.where('code', '==', code)));
+      if (q.empty) return { ok: false, why: 'the student has no marks notifications' };
+      const a = q.docs[0].data(), wk = 'Week ' + String(+week + 1).padStart(2, '0') + (title ? ' — ' + title : '');
+      const r = await publish({ topic: a.topic, title: 'EICT 📝 Sorry — ignore that mark',
+        message: wk + '\nThat mark was sent by mistake. Sir will send the right one soon.', tags: ['leftwards_arrow_with_hook'], click: site(B(a.batch).plan) });
+      log(null, { kind: 'mark-undo', code, week: +week, ok: r.ok, why: r.why || '' });
+      return r;
+    } catch (e) { return { ok: false, why: e.message }; }
+  }
+
   /* ---------- class reminders ---------- */
   async function schedule(force) {
     if (scheduled && !force) return []; scheduled = true;
@@ -235,7 +250,7 @@
     </div>
 
     <div class="card"><h2>Sent lately</h2>${logs.length ? logs.map(x => `<div class="item" style="padding:8px 12px;font-size:14px">
-        <b>${esc(x.kind)}</b> · ${esc(x.kind === 'mark' ? x.code + ' week ' + (x.week + 1) : x.kind === 'reminder' ? aud(x.batch + '.' + (x.to || 'live')) + ' · goes out ' + fmt(x.at) + ' (' + x.mins + ' min before class)' : (x.title || '') + ' → ' + (x.to ? x.to.map(aud) : (x.batches || [])).join(', '))}
+        <b>${esc(x.kind)}</b> · ${esc(x.kind === 'mark' || x.kind === 'mark-undo' ? x.code + ' week ' + (x.week + 1) : x.kind === 'reminder' ? aud(x.batch + '.' + (x.to || 'live')) + ' · goes out ' + fmt(x.at) + ' (' + x.mins + ' min before class)' : (x.title || '') + ' → ' + (x.to ? x.to.map(aud) : (x.batches || [])).join(', '))}
         ${x.ok === false ? `<span style="color:var(--signal)"> — not sent: ${esc(x.why || '')}</span>` : ''}
         <span class="hint"> · ${x.sentAt && x.sentAt.toDate ? esc(x.sentAt.toDate().toLocaleString('en-GB')) : ''}</span></div>`).join('') : '<p class="hint">Nothing sent yet.</p>'}</div>`;
 
@@ -295,7 +310,7 @@
     };
   }
 
-  window.EICT_NOTIFY = { mark, schedule, render, publish };
+  window.EICT_NOTIFY = { mark, undo, schedule, render, publish };
   /* book the coming reminders once sir is signed in */
   (async () => { const fb = await window.FB_READY; if (fb && fb.auth) fb.auth.onAuthStateChanged(u => { if (u) setTimeout(() => schedule().catch(() => {}), 4000); }); })();
 })();

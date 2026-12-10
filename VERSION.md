@@ -16,6 +16,12 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
 
 ---
 
+**5.14.1** (10 Dec 2026) — **Take back a mark sent by mistake**:
+- Admin → Weekly marks → pick the student → **Remove** next to the week. The mark and its coins go away.
+- The student's answer sheet for that week goes back to **waiting to be marked**, so it can be marked again.
+- Sir is asked whether to send a phone note: "That mark was sent by mistake — sir will send the right one soon."
+- **Edit** is still there for when only the number is wrong.
+
 **5.14.0** (10 Dec 2026) — **Notifications by group**:
 - **Six choices when sending:** English Medium Live, English Medium Private, English Medium All (Live + Private),
   and the same three for Sinhala Medium (and 2028 A/L). Tick one or more; ticking **All** covers Live and Private.

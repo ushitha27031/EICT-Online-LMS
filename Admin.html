@@ -2401,10 +2401,25 @@ async function showMarks(){
   const who=STU.find(x=>x.code===code)||{};
   const keep={code, name:who.name||'', batch:who.batch||''};
   box.querySelectorAll('.mk-del').forEach(b=>b.onclick=async()=>{
-    if(!confirm('Remove the Week '+(+b.dataset.w+1)+' mark for '+code+'?\n\nUse Edit instead if only the number is wrong.')) return;
-    delete MKDOC[b.dataset.w];
-    try{ await fb.updateDoc(fb.doc(fb.db,'marks',code),{weeks:MKDOC,...keep,updated:fb.serverTimestamp()});
-         showMarks(); toast('Mark removed'); }catch(e){ guard('marks',e); }});
+    const w=b.dataset.w, nm=who.name||code;
+    if(!confirm('Remove the Week '+(+w+1)+' mark for '+nm+' ('+code+')?\n\nThe mark and its coins go away, and the answer sheet goes back to "waiting to be marked".\nUse Edit instead if only the number is wrong.')) return;
+    delete MKDOC[w];
+    try{ await fb.updateDoc(fb.doc(fb.db,'marks',code),{weeks:MKDOC,...keep,updated:fb.serverTimestamp()}); }
+    catch(e){ guard('marks',e); return; }
+    /* the answer sheet: back to the "waiting" list so it can be marked again */
+    let back=0;
+    try{ const sub=await fb.getDocs(fb.collection(fb.db,'submissions')); const jobs=[];
+      sub.forEach(d=>{ const v=d.data();
+        if(isJourney(v)&&v.code===code&&String(v.week)===String(w)&&(v.marked||hasMark(v))){ back++;
+          jobs.push(fb.setDoc(fb.doc(fb.db,'submissions',d.id),{marked:false,mark:null,markedAt:null},{merge:true})); } });
+      await Promise.all(jobs); }catch(e){ guard('answer sheets (the mark itself was removed)',e); }
+    showMarks(); if(typeof loadJourneySubs==='function') loadJourneySubs();
+    toast('Week '+(+w+1)+' mark removed'+(back?' · answer sheet back in the list':''));
+    /* the phone message already went out: say sorry on the same topic */
+    if(window.EICT_NOTIFY&&EICT_NOTIFY.undo&&confirm('Send '+nm+' a note on the phone: "That Week '+(+w+1)+' mark was sent by mistake — please ignore it"?')){
+      const r=await EICT_NOTIFY.undo(code,+w,weekName(code,+w));
+      toast(r&&r.ok?'Note sent to '+nm+'\'s phone':'No phone note sent ('+((r&&r.why)||'?')+')'); }
+  });
   /* change only the number — the note, the marked-paper link and on time stay */
   box.querySelectorAll('.mk-edit').forEach(b=>b.onclick=async()=>{
     const w=b.dataset.w, cur=MKDOC[w]||{};
