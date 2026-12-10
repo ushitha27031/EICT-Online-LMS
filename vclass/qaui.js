@@ -25,6 +25,7 @@ const ERR = {
   appcheck: "Sir's AI needs one more lock set up. (Sir: desk → Zoom → Q&A Hall → App Check site key.)",
   appcheck2: "Firebase did not accept this browser yet. Reload the page and ask again. (Sir: check the App Check set-up.)",
   model: "Sir's AI model is not available right now. (Sir: desk → Zoom → Q&A Hall → Gemini model.)",
+  credits: "You've used your questions. Ask sir for more.",
   setup: "Sir's AI isn't switched on yet. (Sir: Firebase console → AI Logic → Get started → Gemini Developer API.)",
   limit: "You've asked your questions for today. Come back tomorrow!", student: 'Only EICT students can ask sir here.', busy: 'Sir is busy right now — try again in a minute.',
   refusal: "Sir can't answer that one. Try an ICT question!", long: 'That answer got too long — try a shorter question.', ai: 'Something went wrong. Try asking again.',
@@ -41,8 +42,10 @@ export async function openQA(ctx) {
     <header class="c-top"><button class="btn sm ghost qa-back" type="button">←<span class="lbl"> Campus</span></button><b class="c-room"><span>🎤</span> Q&amp;A Hall</b>
       <span class="c-tr"><button class="btn sm qa-view" type="button">📋<span class="lbl"> Board</span></button><button class="btn sm qa-vset" type="button" aria-haspopup="dialog">🔊<span class="lbl"> Voice</span></button></span></header>
     <div class="qa-cap" aria-live="polite" hidden></div>
+    <div class="qa-ix" hidden><div class="qa-ix-k"></div><div class="qa-ix-q"></div><div class="qa-ix-opts"></div><div class="qa-ix-note"></div></div>
+    <div class="qa-fx" aria-hidden="true"></div>
     <div class="qa-dock">
-      <div class="qa-line"><span class="qa-now">Loading…</span><button class="qa-qbtn" type="button" aria-expanded="false">Queue <b>0</b></button></div>
+      <div class="qa-line"><span class="qa-now">Loading…</span><span class="qa-cred" hidden></span><button class="qa-qbtn" type="button" aria-expanded="false">Queue <b>0</b></button></div>
       <ol class="qa-queue" hidden></ol>
       <form class="qa-ask"><textarea maxlength="500" rows="2" placeholder="Type your ICT question… or tap 🎤 and say it"></textarea>
         <div class="qa-row"><button class="btn sm qa-mic" type="button" title="Ask by talking">🎤</button>
@@ -60,7 +63,7 @@ export async function openQA(ctx) {
   document.body.appendChild(el); document.body.classList.add('campus-on');
   const $ = s => el.querySelector(s);
   const toast = (t, ms = 4200) => { const x = $('.qa-toast'); x.textContent = t; x.className = 'toast qa-toast on'; clearTimeout(x._t); x._t = setTimeout(() => (x.className = 'toast qa-toast'), ms); };
-  const S = { cfg: {}, players: {}, seats: {}, queue: [], turn: null, stage: null, mySeat: null, played: 0, presenting: false, asking: false, offset: 0 };
+  const S = { cfg: {}, players: {}, seats: {}, queue: [], turn: null, stage: null, mySeat: null, played: 0, presenting: false, asking: false, offset: 0, ix: {}, paid: 0, used: 0 };
   Q = { el, S };
   const now = () => Date.now() + S.offset;
   const offs = [];
@@ -105,7 +108,12 @@ export async function openQA(ctx) {
   await new Promise(r => setTimeout(r, 400));
   for (const sid of SEAT_ORDER) { const s = S.seats[sid]; if (s && s.u !== uid && S.players[s.u]) continue; if (await takeSeat(sid)) break; }
 
-  on('cfg', v => { S.cfg = v || {}; drawLine(); });
+  on('cfg', v => { S.cfg = v || {}; drawLine(); drawCred(); });
+  /* the student's answers to sir's questions, for everyone to follow */
+  on('ix', v => { S.ix = v || {}; });
+  /* question credits: free ones, plus the ones sir adds when the student pays */
+  on('paid/' + uid, v => { S.paid = +v || 0; drawCred(); });
+  on('used/' + uid, v => { S.used = +v || 0; drawCred(); });
 
   /* ---------- hands up: first come, first served ---------- */
   on('queue', v => {
@@ -149,6 +157,7 @@ export async function openQA(ctx) {
     if (S.cfg.engine === 'server' && !S.cfg.server) return toast(ERR.server);
     const q = $('.qa-ask textarea').value.replace(/\s+/g, ' ').trim();
     if (q.length < 3) { $('.qa-ask textarea').focus(); return toast(ERR.empty); }
+    if (credOn() && credLeft() <= 0) return toast(ERR.credits + (S.cfg.price ? ' ' + S.cfg.price : ''), 9000);
     try { await R.set(ref('queue/' + uid), { n: me.n, q: q.slice(0, 500), lang: $('.qa-lang').value, at: now() }); $('.qa-ask textarea').value = ''; toast('Your hand is up! Sir answers in order.'); }
     catch (x) { toast(ERR.net); }
   };
@@ -179,16 +188,38 @@ export async function openQA(ctx) {
         await release(); claiming = false; return; }
       if (gem) { try { await R.runTransaction(ref(`count/${uid}/${dayKey()}`), n => (n || 0) + 1); } catch (e) {}
         const left = limit() - ((await R.get(ref(`count/${uid}/${dayKey()}`))).val() || 0); ans.left = left; }
+      if (credOn()) { try { await R.runTransaction(ref('used/' + uid), n => (n || 0) + 1); } catch (e) { console.warn('Q&A credits:', e.code || e.message); } }
       try { await R.push(ref('log'), { u: uid, n: me.n, q: mine.q.slice(0, 500), t: String(ans.answer.title || '').slice(0, 80), lang: mine.lang || 'en', at: now() }); } catch (e) {}
-      await R.set(ref('stage'), { u: uid, n: me.n, q: mine.q, lang: mine.lang || 'en', a: JSON.stringify(ans.answer).slice(0, 30000), at: now() });
+      const at = now(); try { await R.set(ref('ix'), { at }); } catch (e) {}
+      await R.set(ref('stage'), { u: uid, n: me.n, q: mine.q, lang: mine.lang || 'en', a: JSON.stringify(ans.answer).slice(0, 30000), at });
       await R.update(ref('turn'), { phase: 'answer' });
       if (ans.left != null && ans.left < 4) toast(`You can ask ${ans.left} more question${ans.left === 1 ? '' : 's'} today.`);
-      /* the turn ends when my screen finishes the answer (see present), or after 4 minutes */
-      setTimeout(() => { if (S.turn && S.turn.u === uid) release(); }, STALE);
+      /* the lesson can run long (questions, a simpler explanation, practice): keep the turn fresh; it ends when my screen
+         finishes the lesson (see present), or after 15 minutes at most */
+      clearInterval(hb); hb = setInterval(() => { if (S.turn && S.turn.u === uid) R.update(ref('turn'), { at: now() }).catch(() => {}); }, 30000);
+      clearTimeout(hbEnd); hbEnd = setTimeout(() => { if (S.turn && S.turn.u === uid) release(); }, 15 * 60000);
     } catch (x) { console.warn('Q&A turn:', x && (x.code || x.message)); toast(/permission/i.test(String(x && (x.code || x.message))) ? ERR.rules : ERR.net); await release(); }
     claiming = false;
   }
-  async function release() { try { await R.onDisconnect(ref('turn')).cancel(); await R.remove(ref('turn')); } catch (e) {} }
+  let hb = 0, hbEnd = 0;
+  async function release() { clearInterval(hb); clearTimeout(hbEnd); try { await R.onDisconnect(ref('turn')).cancel(); await R.remove(ref('turn')); } catch (e) {} }
+  /* question credits */
+  const credOn = () => !!S.cfg.credits;
+  const freeQ = () => S.cfg.free == null ? 3 : Math.max(0, +S.cfg.free || 0);
+  const credLeft = () => Math.max(0, freeQ() + (+S.paid || 0) - (+S.used || 0));
+  function drawCred() { const c = $('.qa-cred'); if (!c) return; c.hidden = !credOn(); if (credOn()) { const n = credLeft(); c.textContent = `🎟 ${n} question${n === 1 ? '' : 's'} left`; c.classList.toggle('none', !n); c.title = S.cfg.price || ''; } }
+  /* sir explains again, more simply, when the student says it was not clear */
+  async function reExplain(v, a, round) {
+    try {
+      await R.update(ref('turn'), { phase: 'thinking', at: now() });
+      const ans = await askSir(S.cfg, { question: v.q, lang: v.lang || 'en', token: await user.getIdToken(), again: { round, title: a.title, recap: a.recap } });
+      if (!ans.ok) { const d = shortWhy(ans.detail); toast((ERR[ans.error] || ERR.ai) + (d ? ' (' + d + ')' : ''), 9000); await release(); return; }
+      try { await R.push(ref('log'), { u: uid, n: me.n, q: v.q.slice(0, 500), t: ('↻ ' + (ans.answer.title || '')).slice(0, 80), lang: v.lang || 'en', at: now() }); } catch (e) {}
+      const at = now(); try { await R.set(ref('ix'), { at }); } catch (e) {}
+      await R.set(ref('stage'), { u: uid, n: me.n, q: v.q, lang: v.lang || 'en', a: JSON.stringify(ans.answer).slice(0, 30000), at, r: round });
+      await R.update(ref('turn'), { phase: 'answer', at: now() });
+    } catch (x) { toast(ERR.net); await release(); }
+  }
   const limit = () => Math.max(1, +S.cfg.limit || 20);
   const dayKey = () => new Date(now() + 5.5 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '');   /* Sri Lanka day */
 
@@ -196,27 +227,102 @@ export async function openQA(ctx) {
   let showId = 0;
   async function present(v, a) {
     const id = ++showId; S.presenting = true;
-    const steps = (a.steps || []).slice(0, 6), lang = v.lang || 'en';
-    caption(`${v.n} asked: ${v.q}`);
+    const steps = (a.steps || []).slice(0, 6), lang = v.lang || 'en', si = lang === 'si', first = String(v.n || '').split(' ')[0];
+    const ck = a.check && a.check.options ? a.check : null, round = +v.r || 0;
+    hideIx();
+    caption(round ? (si ? `${first}, මම මේක තව සරලව කියලා දෙන්නම්.` : `Let me explain it in an easier way, ${first}.`) : `${v.n} asked: ${v.q}`);
+    if (round) { hall.talk(true); await say(si ? 'මම මේක තව සරලව කියලා දෙන්නම්.' : 'No problem. Let me explain it in an easier way.', lang); hall.talk(false); }
     await hall.wait(600);
     for (let i = 0; i < steps.length && id === showId; i++) {
       const st = steps[i];
       caption(st.say); hall.talk(true);
       await Promise.all([say(st.say, lang), hall.step(st, { title: a.title, q: i === 0 ? v.n + ': ' + v.q : undefined, fresh: i === 0 })]);
       hall.talk(false);
+      if (ck && i === ck.after && id === showId) await askMcq('check', ck, v, lang, id);
     }
     if (id === showId && a.funny && (a.funny.say || (a.funny.write || []).length)) {
       caption('😄 ' + a.funny.say); hall.talk(true);
-      await Promise.all([say(a.funny.say, lang), hall.step(a.funny, { funny: true, title: lang === 'si' ? 'විනෝදජනක උදාහරණයක්' : 'A funny example' })]);
+      await Promise.all([say(a.funny.say, lang), hall.step(a.funny, { funny: true, title: si ? 'විනෝදජනක උදාහරණයක්' : 'A funny example' })]);
       hall.talk(false);
     }
-    if (id === showId && a.recap) { hall.recap(a.recap); caption('★ ' + a.recap); await say((lang === 'si' ? 'මතක තියාගන්න. ' : 'Remember: ') + a.recap, lang); }
+    if (id === showId && a.recap) { hall.recap(a.recap); caption('★ ' + a.recap); await say((si ? 'මතක තියාගන්න. ' : 'Remember: ') + a.recap, lang); }
     if (id !== showId) return;
-    await hall.wait(1500); caption(''); S.presenting = false;
+    /* is it clear? if not, sir explains again (twice at most) */
+    const clear = await askClear(v, lang, id, round);
+    if (id !== showId) return;
+    if (clear === 'no' && round < 2) {
+      hideIx(); caption(si ? 'සර් තව සරල විදිහක් හොයනවා…' : 'Sir is thinking of an easier way…'); S.presenting = false;
+      if (v.u === uid) reExplain(v, a, round + 1);
+      return;
+    }
+    /* now the student tries one */
+    if (a.practice && a.practice.options) await askMcq('practice', a.practice, v, lang, id);
+    if (id !== showId) return;
+    await hall.wait(1200); hideIx(); caption(''); S.presenting = false;
     if (v.u === uid) release();
     if (!S.turn) hall.idle(null, S.queue.length ? 'Next: ' + S.queue[0].n : null);
   }
-  function caption(t) { const c = $('.qa-cap'); c.hidden = !t; c.textContent = t || ''; capPlace(); }
+
+  /* ---------- sir asks, the student taps, everyone sees ---------- */
+  const LET = ['A', 'B', 'C', 'D'];
+  function hideIx() { const x = $('.qa-ix'); x.hidden = true; x.className = 'qa-ix'; capPlace(); }
+  function showIx(kind, title, q, opts, v, asker) {
+    const x = $('.qa-ix'); x.hidden = false; x.className = 'qa-ix ' + kind; $('.qa-cap').hidden = true;
+    x.querySelector('.qa-ix-k').textContent = title;
+    x.querySelector('.qa-ix-q').textContent = q;
+    x.querySelector('.qa-ix-opts').innerHTML = opts.map((o, i) => `<button type="button" data-ix="${kind}" data-i="${i}" ${asker ? '' : 'disabled'}><b>${o.k}</b><span>${esc(o.t)}</span></button>`).join('');
+    x.querySelector('.qa-ix-note').textContent = asker ? '' : `${v.n} answers — think about it too!`;
+    capPlace();
+  }
+  el.addEventListener('click', e => {
+    const b = e.target.closest('[data-ix]'); if (!b || b.disabled || !S.turn || S.turn.u !== uid) return;
+    const k = b.dataset.ix, val = k === 'clear' ? b.dataset.i : +b.dataset.i;
+    $('.qa-ix-opts').querySelectorAll('button').forEach(x => (x.disabled = true)); b.classList.add('picked');
+    R.update(ref('ix'), { [k]: val }).catch(() => toast(ERR.net));
+  });
+  async function waitIx(field, at, ms, id) {
+    const t0 = Date.now();
+    while (Date.now() - t0 < ms) { if (id !== showId) return null; if (S.ix && S.ix.at === at && S.ix[field] != null) return S.ix[field]; await new Promise(r => setTimeout(r, 200)); }
+    return null;
+  }
+  async function askMcq(kind, m, v, lang, id) {
+    const si = lang === 'si', asker = v.u === uid, first = String(v.n || '').split(' ')[0];
+    const head = kind === 'check' ? (si ? `❓ ${first}ට පොඩි ප්‍රශ්නයක්` : `❓ A quick question for ${first}`) : (si ? '✏️ දැන් ඔයා උත්සාහ කරන්න' : `✏️ Your turn, ${first} — try this one`);
+    showIx(kind, head, m.q, m.options.map((t, i) => ({ k: LET[i], t })), v, asker);
+    hall.talk(true); await say(m.q, lang); hall.talk(false);
+    const pick = await waitIx(kind, v.at, kind === 'practice' ? 120000 : 75000, id);
+    if (id !== showId) return;
+    const bs = [...$('.qa-ix-opts').querySelectorAll('button')]; bs.forEach(b => (b.disabled = true));
+    if (pick == null) { const t = si ? 'කමක් නෑ, අපි ඉස්සරහට යමු.' : "That's okay, let's keep going."; caption(t); await say(t, lang); hideIx(); return; }
+    bs.forEach((b, i) => { b.classList.toggle('right', i === m.correct); b.classList.toggle('wrong', i === +pick && i !== m.correct); });
+    const right = +pick === m.correct, ans = `${LET[m.correct]}) ${m.options[m.correct]}`;
+    const t = right ? (kind === 'check' ? (m.good || (si ? 'නියමයි! හරි.' : 'Correct! Well done.')) : (si ? 'නියමයි! හරි උත්තරය. ' : 'Excellent, that is right! ') + (m.explain || ''))
+                    : (si ? `පොඩ්ඩක් වැරදුණා. හරි උත්තරය ${ans}. ` : `Not quite. The answer is ${ans}. `) + (kind === 'check' ? m.hint : m.explain);
+    if (right) confetti();
+    caption((right ? '✅ ' : '💡 ') + t); hall.talk(true); await say(t, lang); hall.talk(false);
+    await hall.wait(900); hideIx();
+  }
+  async function askClear(v, lang, id, round) {
+    const si = lang === 'si', asker = v.u === uid, first = String(v.n || '').split(' ')[0];
+    const q = si ? `${first}, දැන් පැහැදිලි ද?` : `Is that clear now, ${first}?`;
+    const opts = [{ k: '✅', t: si ? 'ඔව්, පැහැදිලියි' : 'Yes, it\'s clear' }, ...(round < 2 ? [{ k: '🤔', t: si ? 'තව සරලව කියන්න' : 'Not clear — explain more simply' }] : [])];
+    showIx('clear', si ? '🙋 සර් අහනවා' : '🙋 Sir asks', q, opts, v, asker);
+    $('.qa-ix-opts').querySelectorAll('button').forEach((b, i) => (b.dataset.i = i ? 'no' : 'yes'));
+    hall.talk(true); await say(q, lang); hall.talk(false);
+    const r = await waitIx('clear', v.at, 60000, id);
+    hideIx();
+    return r === 'no' ? 'no' : 'yes';
+  }
+  /* a little celebration */
+  function confetti() {
+    const fx = $('.qa-fx'), C = ['#fbbf24', '#34d399', '#60a5fa', '#f472b6', '#a78bfa', '#f87171'];
+    for (let i = 0; i < 70; i++) { const d = document.createElement('i'); d.style.left = Math.random() * 100 + '%'; d.style.background = C[i % C.length];
+      d.style.animationDelay = (Math.random() * 0.4) + 's'; d.style.animationDuration = (1.6 + Math.random() * 1.4) + 's'; d.style.transform = `rotate(${Math.random() * 360}deg)`; fx.appendChild(d); setTimeout(() => d.remove(), 3500); }
+  }
+  /* while sir's question card is up, what sir says goes on the card */
+  function caption(t) { const c = $('.qa-cap'), x = $('.qa-ix');
+    if (x && !x.hidden && t) { x.querySelector('.qa-ix-note').textContent = t; c.hidden = true; capPlace(); return; }
+    c.hidden = !t; c.textContent = t || ''; capPlace(); }
   /* the caption sits just above the dock, however tall the dock is on this screen */
   function capPlace() { const d = $('.qa-dock'); if (d) el.style.setProperty('--dockH', d.offsetHeight + 'px'); }
   if (window.ResizeObserver) new ResizeObserver(capPlace).observe($('.qa-dock'));

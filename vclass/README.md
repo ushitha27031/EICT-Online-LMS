@@ -157,6 +157,10 @@ A fifth door in the campus (and **🎤 Q&A Hall** on the map). The hall is a **h
 
 Each student can ask **20 questions a day** (change it on the desk). The desk lists **what students asked lately**.
 
+**A lesson, not just an answer.** Sir explains with a real example and asks the student a **quick question** halfway (tap A/B/C/D). At the end: **"Is that clear?"** — *Not clear* makes sir explain again more simply with another example (twice at most). Then a **practice question**. Right answers get confetti. Only the asker taps; everyone sees.
+
+**Question credits (optional).** Desk → Zoom → Q&A Hall → **Paid questions**: tick it, set the free questions per student (3) and the price text ("Rs 100 = 5 questions…"). When a student pays, find them under **Find a student** and press **+5** / **+10**. One lesson = one credit; a failed answer uses none. The rules stop students from adding credits themselves.
+
 **Set-up for Gemini (once, about 2 minutes):** Firebase console → project **eict-60955** → **AI Logic** (under Build / AI) → **Get started** → choose **Gemini Developer API** → follow the steps (it switches on the API; no billing). Republish the Realtime Database rules (new `qa/count` and `qa/log` parts). On **Sir's desk → Zoom**, tick **Q&A Hall open**, press **Save Q&A settings**, then **Ask the AI sir** to test.
 
 **App Check (needed for Gemini):** Firebase only answers questions that come from this website. The app **eict-site** is registered in Firebase → **App Check** with **Fraud Defense** (formerly reCAPTCHA Enterprise). Open that row and copy its **site key**; make sure the key's domains include **eictonline.com** and **ushitha27031.github.io** (Google Cloud console → Fraud Defense / reCAPTCHA → Keys). Paste it on the desk (Q&A Hall → App Check site key, Kind of key: Fraud Defense → Save). App Check → **APIs** → **Firebase AI Logic API** stays **Enforced** (Firebase enforces it by itself from 21 Jan 2027). Classic reCAPTCHA v3 still works (Kind of key: v3) but Firebase calls it deprecated.
