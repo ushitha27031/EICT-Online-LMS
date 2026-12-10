@@ -16,6 +16,11 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
 
 ---
 
+**5.14.2** (10 Dec 2026) — **Mark a sheet again**:
+- Admin → Weekly marks → **Show ones I have marked** → **Mark again** on any sheet puts it back in the
+  waiting list, so the right mark can be sent. The mark the student sees now stays until the new one is sent.
+- Fixes sheets that stayed "marked" after their mark was removed with the older Remove.
+
 **5.14.1** (10 Dec 2026) — **Take back a mark sent by mistake**:
 - Admin → Weekly marks → pick the student → **Remove** next to the week. The mark and its coins go away.
 - The student's answer sheet for that week goes back to **waiting to be marked**, so it can be marked again.

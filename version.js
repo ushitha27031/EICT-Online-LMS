@@ -9,7 +9,7 @@
    Claude bumps V, DATE and NOTE with every update.
    ============================================================ */
 (function () {
-  var V = '5.14.1', DATE = '2026-12-10', NOTE = 'Removing a weekly mark (Admin → Weekly marks → Remove) now also takes back its coins, puts the answer sheet back in the "waiting to be marked" list, and can send the student a "please ignore that mark" note on the phone.';
+  var V = '5.14.2', DATE = '2026-12-10', NOTE = 'Weekly marks: every marked answer sheet now has a "Mark again" button (under "Show ones I have marked"). It puts the sheet back in the waiting list so you can send the right mark.';
   window.EICT_VERSION = V;
   var me = document.currentScript && document.currentScript.src;
   var day = new Date(DATE + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });

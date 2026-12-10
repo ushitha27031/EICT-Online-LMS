@@ -2735,7 +2735,8 @@ function drawJourneySubs(){
         <span class="jw-t ${on?'on':'late'}">${on?'ON TIME \u00b7 +25 COINS':'LATE \u00b7 NO BONUS'}</span>
         <a class="b b2" href="${esc(r.link)}" target="_blank" rel="noopener">Open sheet</a>
       </div>
-      ${hasMark(r)?`<div class="jw-done">Marked ${esc(r.mark)}% \u00b7 sent to ${esc(r.name||'')}</div>`
+      ${hasMark(r)?`<div class="jw-done" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">Marked ${esc(r.mark)}% \u00b7 sent to ${esc(r.name||'')}
+        <button class="b b2 jw-again" type="button" style="margin-left:auto">Mark again</button></div>`
       :`<div class="jw-b">
         <input class="jw-mark" type="number" min="0" max="100" placeholder="Mark /100">
         <input class="jw-sheet" placeholder="Link to the paper you marked (optional)">
@@ -2743,6 +2744,16 @@ function drawJourneySubs(){
         <button class="b b1 jw-send">Send to ${esc((r.name||'student').split(' ')[0])}</button>
       </div>`}
     </div>`;}).join('')+'</div>';}).join('');
+  /* a sheet marked by mistake (or whose mark was removed): back to "waiting" */
+  box.querySelectorAll('.jw-again').forEach(b=>b.onclick=async()=>{
+    const r=JW.find(x=>x.id===b.closest('.jw').dataset.id); if(!r) return;
+    if(!confirm('Put '+(r.name||'this student')+'\'s Week '+((r.week||0)+1)+' sheet back in the waiting list, to mark it again?\n\nThe mark they see now stays until you send the new one. To take it away, use Weekly marks \u2192 Remove.')) return;
+    const fb=await window.FB_READY; b.disabled=true;
+    try{ await fb.setDoc(fb.doc(fb.db,'submissions',r.id),{marked:false,mark:null,markedAt:null},{merge:true});
+      r.marked=false; r.mark=null; drawJourneySubs();
+      toast((r.name||'Sheet')+' \u00b7 Week '+((r.week||0)+1)+' is back in "waiting" \u2014 tap Show ones waiting'); }
+    catch(e){ b.disabled=false; if(!guard('answer sheets',e)) alert('Could not change it: '+(e.code||e.message)); }
+  });
   box.querySelectorAll('.jw-send').forEach(b=>b.onclick=()=>{
     const card=b.closest('.jw');
     sendMark(card.dataset.id, card.querySelector('.jw-mark'),
