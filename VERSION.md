@@ -16,6 +16,18 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
 
 ---
 
+**5.14.0** (10 Dec 2026) — **Notifications by group**:
+- **Six choices when sending:** English Medium Live, English Medium Private, English Medium All (Live + Private),
+  and the same three for Sinhala Medium (and 2028 A/L). Tick one or more; ticking **All** covers Live and Private.
+  The number of students in each group is shown next to it.
+- **Each group has its own Class news topic** (AL-27.live, AL-27.solo, AL-27.rec, AL-27.other). A student's
+  🔔 Alerts window shows only their own group's topic, and only the notices meant for them.
+- **All** also reaches recorded-class students and students who have not chosen a class type, and the old
+  one-per-batch topic, so students who added that before still get "All" messages. Their window tells them to
+  swap it for the new one.
+- **Class reminders** have a "who" choice: Live, Private or All students (default Live).
+- **Firestore rules changed** (alertTopics): a student reads only their own group's topic.
+
 **5.13.0** (10 Dec 2026) — **Q&A Hall: a real lesson, credits, and a brighter hall**:
 - **Teaches like a teacher:** sir explains with a real example, then asks the student a **quick question**
   in the middle (tap an answer). Right → praise and confetti 🎉; wrong → sir explains the right one.

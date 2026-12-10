@@ -5,10 +5,12 @@
    student turns notifications on:
      • My marks — a private topic only this student knows. Sir's
        dashboard sends "your paper is marked" here.
-     • Class news — one topic per batch, for sir's announcements
-       and the reminder before each class.
+     • Class news — one topic per group: the batch (English /
+       Sinhala medium) and the class type (Live, Private one to one,
+       Recorded). Sir's announcements and class reminders for that
+       group come here.
    The topic names live in Firestore (never in this file), so only
-   the student, and students of that batch, can see them.
+   the student, and students of that group, can see them.
 
    The same window shows sir's latest notices (the official copy),
    so a student without the app still sees them here.
@@ -20,7 +22,9 @@
   const BATCH_NAMES = { 'AL-27': '2027 A/L · English medium', 'AL-27-SI': '2027 A/L · Sinhala medium', 'AL-28': '2028 A/L' };
   const PLAY = 'https://play.google.com/store/apps/details?id=io.heckel.ntfy';
   const APPSTORE = 'https://apps.apple.com/app/ntfy/id1625396347';
-  let F = null, FB = null, ME = null, ST = { mine: null, batch: null, notices: [] }, btn = null;
+  const GROUP_NAMES = { live: 'Live class', solo: 'Private (one to one)', rec: 'Recorded class', other: '' };
+  const grpOf = track => (['live', 'solo', 'rec'].includes(track) ? track : 'other');
+  let F = null, FB = null, ME = null, ST = { mine: null, batch: null, old: null, notices: [] }, btn = null;
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const newTopic = () => { const a = new Uint8Array(20), abc = 'abcdefghijklmnopqrstuvwxyz0123456789'; crypto.getRandomValues(a); return 'eict-' + Array.from(a, x => abc[x % 36]).join(''); };
@@ -57,21 +61,24 @@
         const s = await F.getDoc(F.doc(FB.db, 'students', u.uid));
         const d = s.exists() ? s.data() : null;
         if (!d || !d.code || !d.batch) return;                       /* not a student of a batch yet */
-        ME = { uid: u.uid, code: d.code, batch: d.batch, name: d.name || '' };
+        ME = { uid: u.uid, code: d.code, batch: d.batch, grp: grpOf(d.track), name: d.name || '' };
       } catch (e) { return; }
       await load(); mount();
     });
   }
 
   async function load() {
-    const [a, b, n] = await Promise.allSettled([
+    const [a, b, n, o] = await Promise.allSettled([
       F.getDoc(F.doc(FB.db, 'alerts', ME.uid)),
-      F.getDoc(F.doc(FB.db, 'alertTopics', ME.batch)),
-      F.getDocs(F.query(F.collection(FB.db, 'notices'), F.orderBy('at', 'desc'), F.limit(40)))      /* one-field order: no index to build */
+      F.getDoc(F.doc(FB.db, 'alertTopics', ME.batch + '.' + ME.grp)),   /* my group's topic, e.g. AL-27.live */
+      F.getDocs(F.query(F.collection(FB.db, 'notices'), F.orderBy('at', 'desc'), F.limit(40))),     /* one-field order: no index to build */
+      F.getDoc(F.doc(FB.db, 'alertTopics', ME.batch))                    /* the old one-per-batch topic, if any */
     ]);
+    const mine = v => v.to ? v.to.includes(ME.batch + '.all') || v.to.includes(ME.batch + '.' + ME.grp) : (v.batches || []).includes(ME.batch);
     ST.mine = a.status === 'fulfilled' && a.value.exists() ? a.value.data() : null;
     ST.batch = b.status === 'fulfilled' && b.value.exists() ? b.value.data().topic : null;
-    ST.notices = []; if (n.status === 'fulfilled') n.value.forEach(x => { const v = x.data(); const t = v.at && v.at.toMillis ? v.at.toMillis() : 0; if ((v.batches || []).includes(ME.batch) && t <= Date.now() + 60000 && ST.notices.length < 8) ST.notices.push(v); });
+    ST.old = o.status === 'fulfilled' && o.value.exists() ? o.value.data().topic : null;
+    ST.notices = []; if (n.status === 'fulfilled') n.value.forEach(x => { const v = x.data(); const t = v.at && v.at.toMillis ? v.at.toMillis() : 0; if (mine(v) && t <= Date.now() + 60000 && ST.notices.length < 8) ST.notices.push(v); });
   }
 
   function mount() {
@@ -94,7 +101,7 @@
 
   function open() {
     const old = document.querySelector('.eal-ov'); if (old) old.remove();
-    const bn = BATCH_NAMES[ME.batch] || ME.batch;
+    const bn = (BATCH_NAMES[ME.batch] || ME.batch) + (GROUP_NAMES[ME.grp] ? ' · ' + GROUP_NAMES[ME.grp] : '');
     const ov = document.createElement('div'); ov.className = 'eal-ov';
     ov.innerHTML = `<div class="eal" role="dialog" aria-modal="true" aria-label="Notifications">
       <button class="x" type="button" data-x aria-label="Close">×</button>
@@ -106,8 +113,10 @@
       <div class="st"><b><span class="n">2</span>Add your two topics</b>
         <small>Tap <b>Open in the ntfy app</b> → <b>Subscribe</b>. If nothing opens: copy the name, open ntfy, tap <b>+</b>, paste it, tap <b>Subscribe</b>.</small>
         <div class="eal-mine"></div>
-        ${ST.batch ? topicBox(ST.batch, '📢 Class news — ' + esc(bn), 'Sir\'s announcements and the reminder before each class.')
-                   : '<div class="tp"><b>📢 Class news</b><small>Sir has not switched on class news for your batch yet. Check again later.</small></div>'}
+        ${ST.batch ? topicBox(ST.batch, '📢 Class news — ' + esc(bn), 'Sir\'s announcements and class reminders for your group.')
+                   : '<div class="tp"><b>📢 Class news</b><small>Sir has not switched on class news for your group yet. Check again later.</small></div>'}
+        ${ST.batch && ST.old && ST.old !== ST.batch ? `<small style="display:block;margin-top:8px">Added an older Class news topic before (<code>${esc(ST.old)}</code>)? Unsubscribe it in ntfy and keep the one above — otherwise some messages come twice.</small>` : ''}
+        <small style="display:block;margin-top:6px">If sir moves you to another class type, open this window again: your Class news topic changes.</small>
       </div>
       <div class="st"><b><span class="n">3</span>Check it works</b>
         <div class="row"><button class="b" type="button" data-test ${ST.mine ? '' : 'disabled'}>Send me a test</button><span class="eal-msg m"></span></div></div>

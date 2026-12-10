@@ -299,9 +299,12 @@ service cloud.firestore {
       allow delete: if owner() || (request.auth != null && request.auth.uid == uid);
     }
 
-    // Each batch's "Class news" topic. Only students of that batch read it.
+    // "Class news" topics. One per group: "AL-27.live", "AL-27.solo",
+    // "AL-27.rec", "AL-27.other" (no class type yet). A student reads only
+    // their own group's topic, and the old one-per-batch topic ("AL-27").
     match /alertTopics/{batch} {
-      allow get: if owner() || (request.auth != null && meDoc().batch == batch);
+      allow get: if owner() || (request.auth != null && (meDoc().batch == batch
+                    || batch == meDoc().batch + '.' + (meDoc().get('track', '') in ['live', 'solo', 'rec'] ? meDoc().track : 'other')));
       allow list, write: if owner();
     }
 
