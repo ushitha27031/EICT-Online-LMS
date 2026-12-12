@@ -9,7 +9,7 @@
    Claude bumps V, DATE and NOTE with every update.
    ============================================================ */
 (function () {
-  var V = '5.14.2', DATE = '2026-12-10', NOTE = 'Weekly marks: every marked answer sheet now has a "Mark again" button (under "Show ones I have marked"). It puts the sheet back in the waiting list so you can send the right mark.';
+  var V = '5.15.0', DATE = '2026-12-12', NOTE = 'Checkpoint results: a "Your marks are out" window opens once for each student with the total, %, place, badge, coins, MCQ / Structured / Essay, sir\'s note and the marked paper. Results now show for every student sir marked, even for a paper given by hand or never published, on the checkpoint page and in My Marks.';
   window.EICT_VERSION = V;
   var me = document.currentScript && document.currentScript.src;
   var day = new Date(DATE + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });

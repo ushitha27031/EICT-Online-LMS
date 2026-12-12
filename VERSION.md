@@ -16,6 +16,19 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
 
 ---
 
+**5.15.0** (12 Dec 2026) — **Checkpoint results students can see**:
+- **Why some students saw nothing:** the checkpoint page and the study plan only listed papers that were
+  published *and* meant for the student's class. A paper given by hand (never published), or a student from
+  another class, had the marks saved but nowhere to show them. Now **every checkpoint the student has a result
+  for** is listed.
+- **"Your marks are out" window:** opens once per result on the class page, the study plan or the checkpoint page,
+  even while the page is open. It shows the total, %, place, badge, coins, MCQ / Structured / Essay and the
+  final mark, sir's note, and **Open my marked paper**. Confetti for a badge or a top-3 place.
+- Opens once on any device (kept in `journey/{code}.cpSeen`). If sir changes the marks or adds the paper later,
+  it opens again as "Your marks were updated".
+- **Kept for later:** the checkpoint page lists every result ("✓ Marks out · 69%"), with the full breakdown
+  and the marked paper. My Marks on the study plan has a **My marked paper** link next to each.
+
 **5.14.2** (10 Dec 2026) — **Mark a sheet again**:
 - Admin → Weekly marks → **Show ones I have marked** → **Mark again** on any sheet puts it back in the
   waiting list, so the right mark can be sent. The mark the student sees now stays until the new one is sent.
