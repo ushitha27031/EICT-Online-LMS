@@ -177,13 +177,15 @@ const stop=m=>{const e=new Error(m);e.user=1;throw e;};
 async function syncClock(){try{const t0=Date.now(),r=await fetch(location.href.split('#')[0],{method:'HEAD',cache:'no-store'}),t1=Date.now(),d=Date.parse(r.headers.get('date'));
   if(d){const sk=d-(t0+t1)/2;SKEW=Math.abs(sk)>2000?sk:0;}}catch(e){}}
 
+/* for ../cpresult.js: the "marks are out" window */
+let FBR;window.FB_READY=new Promise(r=>FBR=r);window.EICT_CP_BASE='';
 async function boot(){
   const cfg=window.FIREBASE_CONFIG;if(!cfg||!cfg.projectId){$('#loading').textContent='Cannot reach the class database.';return;}
   const G='https://www.gstatic.com/firebasejs/11.0.2/firebase-';
   try{const [A,F,Au]=await Promise.all([import(G+'app.js'),import(G+'firestore.js'),import(G+'auth.js')]);
     const app=A.initializeApp(cfg);FB={...F,...Au};db=F.getFirestore(app);auth=Au.getAuth(app);
-    try{await Au.setPersistence(auth,Au.browserLocalPersistence);}catch(e){}}
-  catch(e){$('#loading').textContent='Cannot reach the class database. Check your internet and reload.';return;}
+    try{await Au.setPersistence(auth,Au.browserLocalPersistence);}catch(e){}FBR({db,auth});}
+  catch(e){FBR(null);$('#loading').textContent='Cannot reach the class database. Check your internet and reload.';return;}
   syncClock();
   FB.onAuthStateChanged(auth,async u=>{U=u;
     if(!u){$('#gate').classList.remove('hide');$('#app').classList.add('hide');return;}
@@ -201,11 +203,16 @@ $('#gform').onsubmit=async e=>{e.preventDefault();
   await act(e.submitter||$('#gform button'),async()=>{try{await FB.signInWithEmailAndPassword(auth,$('#em').value.trim(),$('#pw').value);$('#gerr').textContent='';}
     catch(x){stop(/invalid|wrong|not-found/.test(x.code||'')?'Wrong email or password.':(x.code||x.message));}});};
 
+let MYRES={};
 async function loadList(){
-  const s=await FB.getDocs(FB.collection(db,'cp'));CPS=[];UPURL='';
+  const [s,m]=await Promise.all([FB.getDocs(FB.collection(db,'cp')),ME.code?FB.getDoc(D('marks',ME.code)).catch(()=>null):null]);
+  MYRES=(m&&m.exists()&&m.data().cp)||{};CPS=[];UPURL='';
   s.forEach(d=>{const c={id:d.id,...d.data()};
     if(d.id==='_settings'){UPURL=c.uploadUrl||'';return;}
-    if(c.stage!=='draft'&&((c.batches||[]).includes(ME.batch)||(c.extra||[]).includes(ME.uid))) CPS.push(c);});
+    /* open for my class or for me — or sir has sent me marks for it (a paper handed in by hand, a hidden paper, another class) */
+    if(MYRES[d.id]||c.stage!=='draft'&&((c.batches||[]).includes(ME.batch)||(c.extra||[]).includes(ME.uid))) CPS.push(c);});
+  /* a result whose paper is gone: still mine to see */
+  Object.keys(MYRES).forEach(id=>{if(!CPS.some(c=>c.id===id)){const r=MYRES[id];CPS.push({id,n:r.n,title:r.title||'Checkpoint paper',afterWeek:r.afterWeek||0,stage:'done',secA:{title:'Part A'},secB:{on:false,title:'Part B'}});}});
   CPS.sort((a,b)=>(a.n||0)-(b.n||0));
   const want=location.hash.slice(1);
   if(want&&CPS.find(c=>c.id===want)) return openCp(want);
@@ -232,7 +239,8 @@ function drawList(){
   if(!CPS.length){$('#app').innerHTML='<div class="card"><div class="k">Checkpoint papers</div><h2>Nothing yet</h2><p class="muted">A checkpoint paper appears here when sir opens one for your class — usually after weeks 8, 16, 24 and 32 of the study plan.</p></div>';return;}
   $('#app').innerHTML='<div class="list">'+CPS.map(c=>{const st=startOf(c);return `<button class="card cp item" data-id="${c.id}"><span class="n">${String(c.n||'?').padStart(2,'0')}</span>
     <span class="t"><b>${esc(c.title)}</b><span class="muted">${st?'📅 '+fmt(st,{weekday:'short',month:'short'}):esc(c.coverage||'')}</span></span>
-    <span class="pill ${['cancelled','postponed'].includes(c.stage)?'r':'c'}">${c.stage==='cancelled'?'Cancelled':c.stage==='postponed'?'Postponed':'Open'}</span></button>`;}).join('')+'</div>';
+    ${MYRES[c.id]?`<span class="pill o">${MYRES[c.id].absent?'Absent':'✓ Marks out · '+esc(MYRES[c.id].pct)+'%'}</span>`
+      :`<span class="pill ${['cancelled','postponed'].includes(c.stage)?'r':'c'}">${c.stage==='cancelled'?'Cancelled':c.stage==='postponed'?'Postponed':'Open'}</span>`}</button>`;}).join('')+'</div>';
   $('#app').onclick=e=>{const b=e.target.closest('[data-id]');if(b) location.hash=b.dataset.id;};
 }
 async function openCp(id){
@@ -560,6 +568,7 @@ function drawResult(){
 }
 boot();
 </script>
+<script src="../cpresult.js"></script>
 <script src="../version.js"></script>
 </body>
 </html>
