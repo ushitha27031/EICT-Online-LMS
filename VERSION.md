@@ -16,6 +16,20 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
 
 ---
 
+**5.21.0** (14 Dec 2026) — **Ticks and crosses in the right place**:
+- **Why marks landed in the wrong place:** Claude got the paper as a PDF and had to guess where each line was.
+  Page numbers could be counted together with the question paper, and phone scans that are turned or cropped
+  shifted every mark.
+- **Now:**
+  - Each of the student's pages is turned into a picture with a light red **coordinate grid**. The numbers along the
+    edges are percent of the width and height.
+  - Each picture is labelled "STUDENT PAGE k of N". Claude reads every position off the grid.
+  - This happens in the student's browser when they send the paper (automatic marking), or in sir's browser on
+    🤖 Mark with AI.
+  - The marked PDF is made from **the same pictures** (without the grid), so every mark lands where Claude put it.
+- If the pictures cannot be made (an unusual file), the paper is still marked as before.
+- **Apps Script changed** (paste the new code and deploy a new version). No rules change.
+
 **5.20.1** (14 Dec 2026) — **MCQs are marked from the paper**:
 - Removed: students typing their MCQ answers on the site, and "Part A — number of MCQ questions" in the Study plan.
   The MCQs are on the paper students send.
