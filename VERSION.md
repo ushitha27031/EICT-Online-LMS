@@ -16,6 +16,9 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
 
 ---
 
+**5.19.1** (14 Dec 2026) — AI marking: "Something went wrong (signin)" now explains that the Apps Script at the
+Drive-upload URL is still the old code, and how to deploy the new version (and check the URL shows `"v":2`).
+
 **5.19.0** (14 Dec 2026) — **Automatic AI marking with a marked PDF**:
 - **Marks itself:** with "Mark every paper automatically" on, a student's page tells the Apps Script the moment they send a
   weekly paper. Claude gets the week's marking scheme, the question paper and the answers. A student can trigger this

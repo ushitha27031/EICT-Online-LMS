@@ -34,6 +34,7 @@
     refusal: 'Claude would not mark this paper. Mark it yourself.',
     long: 'The answer was too long for Claude. Try again, or mark it yourself.',
     expired: 'Claude took too long (24 hours). Press Mark with AI again.',
+    signin: 'The Apps Script at your Drive-upload URL is still the OLD code, so it did not understand this. In Apps Script: check the new code is pasted and saved, then Deploy → Manage deployments → ✏ → Version: New version → Deploy. Open that Web app URL in a browser: it must show "v":2. It must also be the same URL as in Checkpoint Manager → Drive upload.',
     action: 'The Apps Script is an old version. Paste the new code and deploy a new version (see the setup steps).',
     kind: 'The Apps Script is an old version. Paste the new code and deploy a new version.',
     nourl: 'Set up the Drive upload Apps Script first (Checkpoint Manager → Drive upload).'
