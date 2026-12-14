@@ -90,8 +90,9 @@ service cloud.firestore {
     // Answer sheets. A student may send their own and read their own back,
     // but never see anyone else's. Only you can mark or delete.
     match /submissions/{id} {
-      allow create: if request.auth != null
-                    && request.resource.data.uid == request.auth.uid;
+      /* you may also add a paper for a student (one they gave by hand, or a broken link) */
+      allow create: if owner() || (request.auth != null
+                    && request.resource.data.uid == request.auth.uid);
       /* the student may change their own link; you may mark any of them */
       allow update: if owner() || (request.auth != null
                     && resource.data.uid == request.auth.uid
@@ -316,6 +317,15 @@ service cloud.firestore {
       allow write: if owner();
     }
 
+    // AI marking: your marking schemes and Claude's suggested marks.
+    // Yours only — a student sees a mark only after you press Send.
+    match /aiScheme/{id} {
+      allow read, write: if owner();
+    }
+    match /aimark/{id} {
+      allow read, write: if owner();
+    }
+
     // Notification settings and the log of what was sent. Yours only.
     match /site/notify {
       allow read, write: if owner();
@@ -490,7 +500,8 @@ service cloud.firestore {
       match /subs/{sid} {
         allow get: if owner() || (request.auth != null
                    && (sid == request.auth.uid + '_A' || sid == request.auth.uid + '_B' || sid == request.auth.uid + '_C'));
-        allow create, update: if request.auth != null && live()
+        // you may add or fix a student's answer sheet yourself
+        allow create, update: if owner() || request.auth != null && live()
                               && request.resource.data.part in ['A', 'B', 'C']
                               && sid == request.auth.uid + '_' + request.resource.data.part
                               && request.resource.data.keys().hasOnly(['uid','code','part','session','links','at'])

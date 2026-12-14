@@ -368,6 +368,7 @@ async function openPaper(id){
   ASG={};a.forEach(d=>ASG[d.id]=d.data());
   GRADE={};PRIV={zoom:{},plan:{}};g.forEach(d=>{if(d.id==='_private')PRIV=Object.assign({zoom:{},plan:{}},d.data());else GRADE[d.id]=d.data();});
   LOG=l.docs.map(d=>d.data());SUBS={};FILT='';FILTU=false;NEWU=new Set();SITF='';SITED=null;
+  await aiLoad(id);
   let first=true;
   stopSubs=FB.onSnapshot(C('cp',id,'subs'),snap=>{
     snap.docChanges().forEach(ch=>{const v=ch.doc.data();
@@ -553,8 +554,10 @@ function drawAnswers(){
   WAIT[c.id]=R.wait.length;drawList();
   box.innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="margin:0">✍️ Answer sheets</h2><span class="muted"><span class="live-dot"></span>New sheets appear here by themselves</span></div>
     <div class="row" style="margin-top:8px"><button class="small cyan" data-a="paperAdd">📝 Add papers handed in by hand</button>
+      ${window.EICT_AIM?`<button class="small" data-a="aiSch">🤖 Marking scheme</button><button class="small" data-a="aiAll" ${aiTodo(R).length?'':'disabled'}>🤖 Mark all “To mark” with AI (${aiTodo(R).length})</button>`:''}
       <span class="muted" style="font-size:13px">For students who gave you the paper itself: add them, enter the marks and upload the marked paper.</span></div>
     ${PICK?paperPicker():''}
+    ${AISCH?'<div id="aiSchBox" class="card" style="margin:10px 0;padding:14px"><p class="muted">Loading…</p></div>':''}
     <div class="filt" style="margin-top:10px">
       <button data-f="wait" class="${FILT==='wait'?'on':''}">📥 To mark <span class="count">${R.wait.length}</span></button>
       <button data-f="sent" class="${FILT==='sent'?'on':''}">✅ Sent <span class="count">${R.sent.length}</span></button>
@@ -595,6 +598,9 @@ function card(s,two){
     ${!any&&!g.paper&&!done?`<div class="files"><span class="muted">📄 Got this paper by hand? Just enter the marks, upload the marked paper and send — the student does not need to do anything.</span></div>`:''}
     ${g.paper&&!any?`<div class="files"><span>📄 <b>Handed in on paper.</b> Enter the marks, then <b>📎 Upload marked paper</b> (a PDF, or photos of each page — they become one PDF).</span></div>`:''}
     ${g.paper&&!any?'':`<div class="files"><span><b>${esc(upl(c,'A'))}:</b> ${fileLinks(sa,a.dueA)}</span>${two||sb?`<span><b>${esc(upl(c,'B'))}:</b> ${fileLinks(sb,a.dueB)}</span>`:''}${essayOn(c)||sc?`<span><b>${esc(upl(c,'C'))}:</b> ${fileLinks(sc,a.dueB)}</span>`:''}</div>`}
+    ${done||!window.EICT_AIM?'':`<div class="jw-ai" data-aid="${aidOf(s.uid)}">${EICT_AIM.panel(AIR[aidOf(s.uid)])}</div>
+      <div class="row" style="margin:4px 0 8px;gap:6px"><button class="small" data-a="aimark" ${AIR[aidOf(s.uid)]&&['sending','working'].includes(AIR[aidOf(s.uid)].status)?'disabled':''}>🤖 ${AIR[aidOf(s.uid)]&&AIR[aidOf(s.uid)].status!=='error'?'Mark again with AI':'Mark with AI'}</button>
+        <select class="aiPart" style="width:auto;padding:6px 8px">${aiPartsUp(c).map(([k,l])=>`<option value="${k}">${esc(l)}</option>`).join('')}</select><button class="small ghost" data-a="aiup">📎 Upload answer sheet</button><input type="file" class="aiF hide" accept="application/pdf,image/*" multiple></div>`}
     ${done?`<div class="jw-done">${g.absent?'<span class="bad-t">Marked absent</span>':`✓ Sent · ${score(c,g)}/${maxOf(c)}`+(al&&!oldMk(c,g)?` <span class="muted">(MCQ ${+g.a||0} + (${+g.s||0} + ${+g.e||0}) ÷ 2)</span>`:'')+(oldMk(c,g)?` <span class="warn">— sent with the old marking (${+g.a||0} + ${+g.b||0}); press Change to enter Structured and Essay</span>`:'')}
         ${g.sheet?`· <a href="${esc(g.sheet)}" target="_blank" rel="noopener">marked sheet</a>`:''}${g.note?` · <span class="muted">“${esc(g.note.slice(0,60))}”</span>`:''}
         <button class="small" data-a="editmk">✏️ Change</button></div>`
@@ -687,6 +693,14 @@ $('#view').addEventListener('click',e=>{
       await pushResults();delete DRAFT[u];logIt('Took back the result of '+STU[u].name);drawAnswers();},'Taken back.'),
     more:()=>act(b,async()=>{await extend(u);}),
     upmk:()=>cd.querySelector('.mF').click(),
+    aimark:()=>act(b,async()=>{await aiMark(u);}),
+    aiup:()=>cd.querySelector('.aiF').click(),
+    aiSch:()=>{AISCH=!AISCH;drawAnswers();if(AISCH) aiSchDraw();},
+    aiAll:()=>act(b,async()=>{const l=aiTodo(rowsFor());if(!l.length||!confirm('Send '+l.length+' student'+(l.length>1?'s\'':'\'s')+' answer sheets to Claude for marking?\nYou check every mark before it is sent.'))return false;
+      for(const x of l) await aiMark(x.uid,true);drawAnswers();},'🤖 Sent to Claude. The marks appear on each card in a few minutes.'),
+    aiSchSave:()=>act(b,async()=>{await aiSchSave();},'💾 Saved.'),
+    aiPing:()=>act(b,async()=>{const j=await EICT_AIM.call({action:'ping'});if(!j.ok) stop(EICT_AIM.why(j.error));if(!j.ai) stop('Connected, but the Claude key is missing in the Apps Script.');},'✓ Connected. Claude key found.'),
+    aiRmf:()=>{const bx=$('#aiSchBox');bx._files.splice(+b.dataset.i,1);aiSchFiles();},
     paperAdd:()=>{PICK=PICK?null:{q:'',sel:new Set()};drawAnswers();if(PICK) $('#pkQ').focus();},
     paperCancel:()=>{PICK=null;drawAnswers();},
     paperSave:()=>act(b,()=>savePapers(),'📝 Added. Enter their marks below.'),
@@ -709,7 +723,7 @@ $('#view').addEventListener('click',e=>{
 $('#view').addEventListener('input',e=>{if(e.target.id!=='pkQ'||!PICK) return;PICK.q=e.target.value;const pos=e.target.selectionStart;drawAnswers();const q=$('#pkQ');q.focus();q.setSelectionRange(pos,pos);});
 $('#view').addEventListener('change',e=>{const t=e.target;if(!t.matches('.pkX')||!PICK) return;t.checked?PICK.sel.add(t.value):PICK.sel.delete(t.value);
   t.closest('.pick').classList.toggle('on',t.checked);const sv=$('[data-a="paperSave"]');if(sv) sv.textContent='Add '+(PICK.sel.size||'')+' to the list';});
-$('#view').addEventListener('change',e=>{const i=e.target;if(!i.matches('.mF')||!i.files[0]) return;
+$('#view').addEventListener('change',e=>{const i=e.target;if(i.matches('.aiF')&&i.files[0]) return aiUpload(i);if(i.matches('#aiSchAdd')&&i.files[0]) return aiSchAdd(i);if(i.matches('#aiSchFor')) return;if(!i.matches('.mF')||!i.files[0]) return;
   const cd=i.closest('.jw'),u=cd.dataset.u,fs=[...i.files],b=cd.querySelector('[data-a="upmk"]');i.value='';
   act(b,async()=>{const f=await oneFile(fs,STU[u].code+' '+STU[u].name+' marked');
     const url=await upload(f,{kind:'marked',code:STU[u].code,name:STU[u].name});
@@ -728,12 +742,90 @@ async function sendMarks(u,cd){
   const g={a,b,s:st,e:es,sheet,note,sent:true,absent:false,at:FB.serverTimestamp(),...(noFile?{paper:true}:{})};   /* marked from the paper itself */
   await FB.setDoc(D('cp',c.id,'grade',u),g,{merge:true});
   GRADE[u]={...old,...g};delete DRAFT[u];NEWU.delete(u);
-  await pushResults();
+  await pushResults();aiApproved(u,score(c,g));
   logIt((old.sent?'Changed':'Sent')+` marks for ${s.name}: `+(AL(c)?`MCQ ${a} + (${st} + ${es}) ÷ 2 = ${score(c,g)}`:`${a}${two?' + '+b:''}`));
   const r=results().rows.find(x=>x.s.uid===u);
   sentPop(s.name,`${r.total}/${maxOf(c)} sent · place ${r.rank} of ${results().of}${r.badge?' · '+BADGE[r.badge]:''}`);
   drawAnswers();
 }
+/* ============================================================
+   AI marking (Claude) — see ../aimark.js. Claude's marks fill the
+   boxes on the card; nothing reaches the student until sir presses
+   Send.
+   ============================================================ */
+let AIR={},AITIMER=null,AISCH=false;const AIAPP=new Set();
+const aidOf=u=>'cp_'+CUR.id+'_'+u;
+const aiPartsUp=c=>[['A',upl(c,'A')],...(twoParts(c)?[['B',upl(c,'B')]]:[]),...(essayOn(c)?[['C',upl(c,'C')]]:[])];
+function aiParts(c){const m=alM(c);return AL(c)?[{key:'a',label:'MCQ',max:m.mcq},{key:'s',label:'Structured',max:m.st},{key:'e',label:'Essay',max:m.es}]
+  :[{key:'a',label:c.secA.title||'Part A',max:+c.secA.marks||0},...(twoParts(c)?[{key:'b',label:c.secB.title||'Part B',max:+c.secB.marks||0}]:[])];}
+const aiTodo=R=>(R.wait||[]).filter(s=>{const r=AIR[aidOf(s.uid)];return (SUBS[s.uid+'_A']||SUBS[s.uid+'_B']||SUBS[s.uid+'_C'])&&(!r||r.status==='error');});
+async function aiLoad(id){
+  if(!window.EICT_AIM) return;EICT_AIM.init({...FB,db,auth});AIR={};AIAPP.clear();
+  try{(await FB.getDocs(C('aimark'))).forEach(d=>{if(d.id.startsWith('cp_'+id+'_'))AIR[d.id]=d.data();});}catch(e){}
+  for(const k in AIR) if(AIR[k].status==='ready') aiApply(k.slice(('cp_'+id+'_').length),true);
+  clearInterval(AITIMER);AITIMER=setInterval(aiTick,40000);setTimeout(aiTick,1500);
+}
+async function aiTick(){
+  if(!CUR||VIEW!=='paper') return;
+  for(const k of Object.keys(AIR)) if(AIR[k].status==='working'){
+    const r=await EICT_AIM.poll(k,AIR[k]);if(r&&r.status!=='working'){AIR[k]={...AIR[k],...r};const u=k.slice(('cp_'+CUR.id+'_').length);
+      if(r.status==='ready'){aiApply(u);toast('🤖 Claude marked '+((STU[u]||{}).name||'a paper')+' — check and send','ok');}
+      if($('#ans')&&$('#ans').contains(document.activeElement)) pendingDraw=true;else drawAnswers();}}
+}
+/* Claude's numbers into the card's boxes — once, and never over what sir typed */
+function aiApply(u,quiet){
+  const k=aidOf(u),rec=AIR[k];if(!rec||rec.status!=='ready'||AIAPP.has(k)) return;AIAPP.add(k);
+  const t=EICT_AIM.totals(rec),g=GRADE[u]||{},d=DRAFT[u]=DRAFT[u]||{},put=(dk,v)=>{if(v!=null&&d[dk]==null&&(g[dk]==null||g.sent===false&&!g.absent&&g[dk]===null)) d[dk]=v;};
+  put('a',t.a);put('b',t.b);put('s',t.s);put('e',t.e);
+  if(d.note==null&&!g.note&&rec.result&&rec.result.feedback) d.note=rec.result.feedback;
+}
+async function aiMark(u,quiet){
+  const c=CUR,s=STU[u];if(!s) return;
+  const papers=[['A',SUBS[u+'_A']],['B',SUBS[u+'_B']],['C',SUBS[u+'_C']]].filter(x=>x[1]).flatMap(([k,x])=>(x.links||[]).map((l,i)=>({label:upl(c,k)+((x.links||[]).length>1?' (file '+(i+1)+')':''),url:l})));
+  if(!papers.length) stop('There is no answer sheet yet. Use 📎 Upload answer sheet first.');
+  const k=aidOf(u);AIR[k]={status:'sending'};AIAPP.delete(k);drawAnswers();
+  AIR[k]=await EICT_AIM.start(k,{schemeKey:'cp_'+c.id,papers,parts:aiParts(c),label:'Checkpoint '+String(c.n||'?').padStart(2,'0')+' — '+(c.title||''),
+    student:s.name+' ('+s.code+')',lang:medOf(s)==='si'?'si':'en'});
+  drawAnswers();
+  if(AIR[k].status==='error'&&!quiet) stop(EICT_AIM.why(AIR[k].error,AIR[k]));
+}
+async function aiApproved(u,total){const k=aidOf(u);if(window.EICT_AIM&&AIR[k]&&AIR[k].status==='ready')AIR[k]=await EICT_AIM.save(k,{status:'approved',sent:total,approvedAt:Date.now()});}
+/* sir uploads a student's answer sheet: a link that does not open, the wrong file, or a paper given by hand */
+async function aiUpload(i){
+  const cd=i.closest('.jw'),u=cd.dataset.u,s=STU[u],part=cd.querySelector('.aiPart').value,fs=[...i.files],b=cd.querySelector('[data-a="aiup"]');i.value='';
+  await act(b,async()=>{
+    const j=await EICT_AIM.upload('paper',{cp:CUR.id,part,code:s.code||'',name:s.name||''},fs);if(!j.ok) stop(EICT_AIM.why(j.error));
+    const v={uid:u,code:s.code||'',part,session:(ASG[u]||{}).session||'',links:[j.url],at:FB.serverTimestamp(),bySir:true};
+    await FB.setDoc(D('cp',CUR.id,'subs',u+'_'+part),v);SUBS[u+'_'+part]={...v,at:Date.now()};
+    logIt('Uploaded '+s.name+'\'s '+upl(CUR,part)+' (added by sir)');drawAnswers();},'📎 Uploaded. Press 🤖 Mark with AI.');
+}
+async function aiSchDraw(){
+  const bx=$('#aiSchBox');if(!bx) return;
+  const [set,sc]=await Promise.all([EICT_AIM.settings(),EICT_AIM.scheme('cp_'+CUR.id)]),v=sc||{};
+  bx.innerHTML=`<h3 style="margin:0 0 6px">🤖 Marking scheme — ${esc(CUR.title)}</h3>
+    <p class="muted" style="margin:0 0 10px">Claude marks against this. ${AL(CUR)?'Give marks for MCQ (/'+alM(CUR).mcq+'), Structured (/'+alM(CUR).st+') and Essay (/'+alM(CUR).es+').':''} Type it, add files (PDF or photos), or both.</p>
+    <textarea id="aiSchText" rows="8" style="width:100%" placeholder="MCQ: 1-3, 2-5, 3-1 …&#10;Structured Q1 (a) …">${esc(v.text||'')}</textarea>
+    <div id="aiSchFiles" style="margin:8px 0"></div><input type="file" id="aiSchAdd" accept="application/pdf,image/*" multiple>
+    <input id="aiSchNote" style="width:100%;margin-top:8px" placeholder="Extra instructions for this paper (optional)" value="${esc(v.note||'')}">
+    <div class="row" style="margin-top:8px"><label class="muted">Model <select id="aiModel" style="width:auto">${EICT_AIM.MODELS.map(([m,l])=>`<option value="${m}" ${(set.model||'claude-opus-5-5')===m?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
+      <input id="aiGenNote" style="flex:1;min-width:200px" placeholder="Instructions for every paper (optional)" value="${esc(set.note||'')}"></div>
+    <div class="row" style="margin-top:10px"><button class="gold" data-a="aiSchSave">💾 Save scheme</button><button class="small ghost" data-a="aiPing">Test the connection</button><span id="aiSchMsg" class="muted"></span></div>`;
+  bx._files=(v.files||[]).slice();aiSchFiles();
+}
+function aiSchFiles(){const bx=$('#aiSchBox');$('#aiSchFiles').innerHTML=bx._files.map((f,i)=>`<div class="row" style="margin:3px 0"><a href="${esc(f.url)}" target="_blank" rel="noopener">📄 ${esc(f.name||'file '+(i+1))}</a><button class="small ghost" data-a="aiRmf" data-i="${i}">Remove</button></div>`).join('')||'<span class="muted">No scheme files yet.</span>';}
+async function aiSchAdd(i){
+  const bx=$('#aiSchBox'),fs=[...i.files];i.value='';$('#aiSchMsg').textContent='Uploading…';
+  for(const f of fs){const j=await EICT_AIM.upload('scheme',{label:'CP'+String(CUR.n||'').padStart(2,'0')+' '+(CUR.title||'')},[f]);
+    if(!j.ok){$('#aiSchMsg').textContent=EICT_AIM.why(j.error);return;}bx._files.push({url:j.url,name:f.name});}
+  aiSchFiles();$('#aiSchMsg').textContent='Uploaded — press Save scheme.';
+}
+async function aiSchSave(){
+  const bx=$('#aiSchBox');
+  await EICT_AIM.saveScheme('cp_'+CUR.id,{label:'CP'+String(CUR.n||'').padStart(2,'0')+' '+(CUR.title||''),text:$('#aiSchText').value.trim(),files:bx._files||[],note:$('#aiSchNote').value.trim()});
+  await EICT_AIM.saveScheme('_settings',{model:$('#aiModel').value,note:$('#aiGenNote').value.trim()});
+  $('#aiSchMsg').textContent='✓ Saved';
+}
+
 async function extend(u){
   const a=ASG[u];if(!a) stop('This student has no exam time — publish the paper first.');
   const n=Date.now(),part=twoParts(CUR)&&n>=ms(a.openB)?'B':'A',k='due'+part;
@@ -1072,6 +1164,7 @@ async function upload(file,meta){
 window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(h==='drive'&&VIEW!=='drive') showDrive();else if(h&&h!=='drive'&&(!CUR||CUR.id!==h)&&CPS.find(c=>c.id===h)) openPaper(h);});
 boot();
 </script>
+<script src="../aimark.js"></script>
 <script src="../version.js"></script>
 </body>
 </html>

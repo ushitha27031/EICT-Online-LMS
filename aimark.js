@@ -1,0 +1,160 @@
+/* ============================================================
+   EICT — AI marking (Claude), shared by Admin → Weekly marks and
+   the Checkpoint Manager.
+
+   1. Sir saves a marking scheme for a paper (text and/or files).
+   2. "🤖 Mark with AI" sends the student's answer sheet (their Drive
+      link, or a paper sir uploaded) and the scheme to the Drive-upload
+      Apps Script, which asks Claude (Message Batches, half price).
+   3. Claude's marks come back as a suggestion in aimark/{id}. Sir
+      checks them, changes anything, and presses Send — only then
+      does the student see a mark.
+
+   The Claude key lives only in the Apps Script. This file never sees it.
+   ============================================================ */
+(function () {
+  let X = null, URL_ = null;          /* X: {db, auth, doc, getDoc, setDoc, getDocs, collection, serverTimestamp} */
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const D = (...p) => X.doc(X.db, ...p);
+  const PRICE = { 'claude-opus-5-5': [2, 10, 0.1], 'claude-sonnet-5-5': [1, 5, 0.05] };   /* batch $ per million tokens: in, out, cache read */
+  const MODELS = [['claude-opus-5-5', 'Claude Opus 5.5 — best marking (≈ $0.05–0.15 a paper)'], ['claude-sonnet-5-5', 'Claude Sonnet 5.5 — cheaper (≈ $0.03–0.08 a paper)']];
+
+  const ERR = {
+    owner: 'Only sir can use AI marking. Sign in again.',
+    nokey: 'The Claude key is not in the Apps Script yet. Add ANTHROPIC_API_KEY in its Script Properties (see the setup steps).',
+    badkey: 'Claude did not accept the key. Make a new key at console.anthropic.com and put it in the Apps Script\'s Script Properties.',
+    busy: 'Claude is busy. Try again in a minute.',
+    noscheme: 'Add the marking scheme for this paper first (🤖 Marking scheme).',
+    nopaper: 'There is no answer sheet to mark.',
+    access: 'Claude could not open this paper — the student\'s link is not shared with you, or it was deleted. Upload the paper yourself (📎 Upload paper).',
+    link: 'This is not a link Claude can open. Upload the paper yourself (📎 Upload paper).',
+    type: 'This file is not a PDF or a photo. Upload a PDF or photos of the paper (📎 Upload paper).',
+    big: 'The file is over 30 MB. Upload a smaller PDF (📎 Upload paper).',
+    refusal: 'Claude would not mark this paper. Mark it yourself.',
+    long: 'The answer was too long for Claude. Try again, or mark it yourself.',
+    expired: 'Claude took too long (24 hours). Press Mark with AI again.',
+    action: 'The Apps Script is an old version. Paste the new code and deploy a new version (see the setup steps).',
+    kind: 'The Apps Script is an old version. Paste the new code and deploy a new version.',
+    nourl: 'Set up the Drive upload Apps Script first (Checkpoint Manager → Drive upload).'
+  };
+  const why = (e, x) => (ERR[e] || 'Something went wrong (' + e + ').') + (x && x.label && e === 'access' ? ' [' + x.label + ']' : '');
+
+  function init(x) { X = x; }
+  async function url() {
+    if (URL_) return URL_;
+    try { const s = await X.getDoc(D('cp', '_settings')); URL_ = (s.exists() && s.data().uploadUrl) || ''; } catch (e) { URL_ = ''; }
+    return URL_;
+  }
+  async function call(body) {
+    const u = await url(); if (!u) return { ok: false, error: 'nourl' };
+    const token = await X.auth.currentUser.getIdToken();
+    try {
+      const r = await fetch(u, { method: 'POST', body: JSON.stringify({ token, ...body }) });   /* plain text: no extra CORS check */
+      return await r.json();
+    } catch (e) { return { ok: false, error: 'net', detail: e.message }; }
+  }
+  ERR.net = 'Could not reach the Apps Script. Check your internet and try again.';
+
+  /* photos → one PDF (if jsPDF is on the page); a PDF stays as it is */
+  async function oneFile(files, name) {
+    files = [...files]; if (!files.length) throw new Error('Choose a file.');
+    if (files.length === 1) return files[0];
+    if (!window.jspdf) await new Promise(ok => { const sc = document.createElement('script'); sc.src = window.EICT_JSPDF_URL || 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+      sc.onload = ok; sc.onerror = ok; document.head.appendChild(sc); });
+    if (!window.jspdf) return files[0];
+    if (files.some(f => f.type === 'application/pdf')) return files.find(f => f.type === 'application/pdf');
+    const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
+    for (let i = 0; i < files.length; i++) {
+      const img = await new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = URL.createObjectURL(files[i]); });
+      const k = Math.min(1, 2000 / Math.max(img.width, img.height)), cv = document.createElement('canvas');
+      cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      if (i) doc.addPage();
+      const W = 210, H = 297, M = 6, s = Math.min((W - 2 * M) / cv.width, (H - 2 * M) / cv.height);
+      doc.addImage(cv.toDataURL('image/jpeg', .85), 'JPEG', (W - cv.width * s) / 2, (H - cv.height * s) / 2, cv.width * s, cv.height * s, undefined, 'FAST');
+    }
+    return new File([doc.output('blob')], (name || 'paper') + '.pdf', { type: 'application/pdf' });
+  }
+  async function upload(kind, meta, files) {
+    const f = await oneFile(files, meta.code || 'paper');
+    if (f.size > 20 * 1048576) return { ok: false, error: 'big' };
+    const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(f); });
+    return call({ action: 'upload', kind, mime: f.type || 'application/pdf', data, ...meta });
+  }
+
+  /* ---------- marking schemes: aiScheme/{key} = {label, text, files:[{url,name}]} ---------- */
+  async function scheme(key) { try { const s = await X.getDoc(D('aiScheme', key)); return s.exists() ? s.data() : null; } catch (e) { return null; } }
+  async function saveScheme(key, v) { await X.setDoc(D('aiScheme', key), { ...v, updated: X.serverTimestamp() }, { merge: true }); }
+  async function settings() { return (await scheme('_settings')) || {}; }
+
+  /* ---------- one paper: start, then poll ---------- */
+  async function start(id, job) {
+    const set = await settings(), sc = await scheme(job.schemeKey);
+    if (!sc || !(sc.text || (sc.files || []).length)) return save(id, { status: 'error', error: 'noscheme' });
+    await save(id, { status: 'sending', error: '', result: null, at: X.serverTimestamp() });
+    const r = await call({ action: 'mark', id, model: job.model || set.model, scheme: { text: sc.text || '', files: (sc.files || []).map(f => f.url) },
+      note: [set.note, sc.note].filter(Boolean).join('\n'), papers: job.papers, parts: job.parts, label: job.label, student: job.student, lang: job.lang });
+    if (!r.ok) return save(id, { status: 'error', error: r.error || 'ai', detail: r.detail || '', label: r.label || '', link: r.url || '' });
+    return save(id, { status: 'working', batch: r.batch, model: r.model, parts: job.parts, sentAt: Date.now() });
+  }
+  async function save(id, v) { const rec = { ...v, ref: id }; try { await X.setDoc(D('aimark', id), rec, { merge: true }); } catch (e) {} return rec; }
+  async function get(id) { try { const s = await X.getDoc(D('aimark', id)); return s.exists() ? s.data() : null; } catch (e) { return null; } }
+  async function poll(id, rec) {
+    rec = rec || await get(id); if (!rec || rec.status !== 'working') return rec;
+    const r = await call({ action: 'result', batch: rec.batch });
+    if (!r.ok) return r.error === 'net' ? rec : save(id, { status: 'error', error: r.error || 'ai', detail: r.detail || '' });
+    if (r.status !== 'done') return rec;
+    const res = r.result || {}, cost = costOf(r.usage, rec.model);
+    if (res.readable === false) return save(id, { status: 'error', error: 'unreadable', detail: res.problem || '', result: res, cost });
+    return save(id, { status: 'ready', result: res, usage: r.usage || null, cost, doneAt: Date.now() });
+  }
+  ERR.unreadable = 'Claude says this is not a readable answer sheet. Open it and check, or upload the right file (📎 Upload paper).';
+  function costOf(u, model) {
+    if (!u) return 0; const p = PRICE[model] || PRICE['claude-opus-5-5'];
+    return Math.round(((u.input_tokens || 0) * p[0] + (u.cache_creation_input_tokens || 0) * p[0] * 1.25 + (u.cache_read_input_tokens || 0) * p[2] + (u.output_tokens || 0) * p[1]) / 1e4) / 100;
+  }
+  /* what Claude says for each part, clamped to the maximums */
+  function totals(rec) {
+    const o = {}; ((rec && rec.result && rec.result.parts) || []).forEach(p => { const m = (rec.parts || []).find(x => x.key === p.key); const max = m ? m.max : p.max;
+      o[p.key] = Math.max(0, Math.min(max, Math.round((+p.got || 0) * 2) / 2)); });
+    return o;
+  }
+  async function monthCost() {
+    try { const q = await X.getDocs(X.collection(X.db, 'aimark')); let c = 0, n = 0; const since = Date.now() - 30 * 864e5;
+      q.forEach(d => { const v = d.data(); if ((v.doneAt || v.sentAt || 0) > since && v.cost) { c += v.cost; n++; } }); return { c: Math.round(c * 100) / 100, n }; }
+    catch (e) { return { c: 0, n: 0 }; }
+  }
+
+  /* ---------- the review panel sir checks before sending ---------- */
+  function css() {
+    if (document.getElementById('aim-css')) return;
+    const s = document.createElement('style'); s.id = 'aim-css';
+    s.textContent = `
+.aim{margin:10px 0 4px;padding:12px 14px;border-radius:12px;border:1px solid rgba(124,92,255,.45);background:rgba(124,92,255,.08);font-size:14px;line-height:1.5}
+.aim b.t{display:block;margin-bottom:4px}.aim .bad{color:#e5484d}.aim .dim{opacity:.75;font-size:13px}
+.aim table{width:100%;border-collapse:collapse;margin:8px 0;font-size:13.5px}.aim td,.aim th{padding:4px 6px;border-top:1px solid rgba(127,127,127,.25);text-align:left;vertical-align:top}
+.aim td.n{white-space:nowrap;text-align:right;font-weight:600}.aim .dbt{margin-top:6px;padding:8px 10px;border-radius:8px;background:rgba(255,193,7,.14);border-left:3px solid #f5a524}
+.aim .spin{display:inline-block;width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:aimS .8s linear infinite;vertical-align:-2px;margin-right:6px}
+.aim-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+@keyframes aimS{to{transform:rotate(360deg)}}`;
+    document.head.appendChild(s);
+  }
+  const ago = t => { const m = Math.round((Date.now() - (+t || Date.now())) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago'; };
+  function panel(rec, labels) {
+    css(); labels = labels || {};
+    if (!rec) return '';
+    if (rec.status === 'sending') return '<div class="aim"><span class="spin"></span>Sending the paper to Claude…</div>';
+    if (rec.status === 'working') return `<div class="aim"><span class="spin"></span><b>Claude is marking this paper</b> <span class="dim">(sent ${ago(rec.sentAt)} — usually a few minutes; this page checks by itself)</span></div>`;
+    if (rec.status === 'error') return `<div class="aim"><b class="t bad">🤖 ${esc(why(rec.error, rec))}</b>${rec.detail ? `<div class="dim">${esc(String(rec.detail).slice(0, 240))}</div>` : ''}${rec.link ? `<div class="dim">Link: <a href="${esc(rec.link)}" target="_blank" rel="noopener">${esc(rec.link.slice(0, 80))}</a></div>` : ''}</div>`;
+    if (rec.status === 'approved') return `<div class="aim"><b class="t">🤖 Marked with AI · sent after your check</b></div>`;
+    if (rec.status !== 'ready') return '';
+    const r = rec.result || {}, t = totals(rec), parts = rec.parts || [];
+    const qs = (r.questions || []).map(q => `<tr><td>${esc(labels[q.part] || (parts.find(p => p.key === q.part) || {}).label || q.part)} · <b>${esc(q.q)}</b></td><td>${esc(q.why)}</td><td class="n">${+q.got} / ${+q.max}</td></tr>`).join('');
+    return `<div class="aim"><b class="t">🤖 Claude's marks — a suggestion. Check them; the boxes below are filled in. Change anything, then Send.</b>
+      <div>${parts.map(p => `${esc(p.label)}: <b>${t[p.key] != null ? t[p.key] : '—'} / ${p.max}</b>`).join(' · ')}${r.name_on_paper ? ` <span class="dim">· name on paper: ${esc(r.name_on_paper)}</span>` : ''}</div>
+      ${qs ? `<details${(r.questions || []).length <= 12 ? ' open' : ''}><summary>Question by question (${(r.questions || []).length})</summary><table><tr><th>Question</th><th>Why</th><th>Marks</th></tr>${qs}</table></details>` : ''}
+      ${r.doubts ? `<div class="dbt"><b>⚠ Please check:</b> ${esc(r.doubts)}</div>` : ''}
+      <div class="dim" style="margin-top:6px">${esc(rec.model || '')}${rec.cost ? ' · ≈ $' + rec.cost.toFixed(2) : ''} · marked ${ago(rec.doneAt)}</div></div>`;
+  }
+
+  window.EICT_AIM = { init, url, call, upload, scheme, saveScheme, settings, start, poll, get, save, totals, panel, why, monthCost, MODELS, css, esc };
+})();
