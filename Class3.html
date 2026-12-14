@@ -1661,6 +1661,7 @@ async function dropBooking(id){
 const myRate=()=>{
   const r=(COURSE.solo&&COURSE.solo.rates)||{};
   const m=profile.mode||'online';
+  if(Number(profile.rate)>0) return Number(profile.rate);          /* sir's special price for this student */
   return Number(r[m]||r.online||0);
 };
 const modeLabel=()=>({online:'Online on Zoom',colombo:'Home visit · Colombo',gampaha:'Home visit · Gampaha'})[profile.mode||'online'];

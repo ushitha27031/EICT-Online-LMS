@@ -9,7 +9,7 @@
    Claude bumps V, DATE and NOTE with every update.
    ============================================================ */
 (function () {
-  var V = '5.21.0', DATE = '2026-12-14', NOTE = 'AI marking puts each tick and cross in the right place: the student\'s pages go to Claude as pictures with a coordinate grid and a clear page number, and the marked PDF is made from those same pictures, so turned or cropped scans no longer shift the marks.';
+  var V = '5.22.0', DATE = '2026-12-15', NOTE = 'One-to-one students can have their own price: Admin → Students → ✏️ Price sets a special price per class for that student (online or home visit). Unpaid classes already held can take the new price too, and the student sees their own price on their payments page.';
   window.EICT_VERSION = V;
   var me = document.currentScript && document.currentScript.src;
   var day = new Date(DATE + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
