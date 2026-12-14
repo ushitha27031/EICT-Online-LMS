@@ -92,7 +92,7 @@
     const set = await settings(), sc = job.scheme !== undefined ? job.scheme : await scheme(job.schemeKey);
     if (!sc || !(sc.text || (sc.files || []).length)) return save(id, { status: 'error', error: 'noscheme' });
     await save(id, { status: 'sending', error: '', result: null, at: X.serverTimestamp() });
-    const r = await call({ action: 'mark', id, model: job.model || set.model, scheme: { text: sc.text || '', files: (sc.files || []).map(f => f.url) },
+    const r = await call({ action: 'mark', id, model: job.model || set.model, scheme: { text: sc.text || '', files: (sc.files || []).map(f => f.url) }, paper: job.paper || '',
       note: [set.note, sc.note].filter(Boolean).join('\n'), papers: job.papers, parts: job.parts, label: job.label, student: job.student, lang: job.lang });
     if (!r.ok) return save(id, { status: 'error', error: r.error || 'ai', detail: r.detail || '', label: r.label || '', link: r.url || '' });
     return save(id, { status: 'working', batch: r.batch, model: r.model, parts: job.parts, sentAt: Date.now() });
@@ -149,9 +149,10 @@
     if (rec.status === 'approved') return `<div class="aim"><b class="t">🤖 Marked with AI · sent after your check</b></div>`;
     if (rec.status !== 'ready') return '';
     const r = rec.result || {}, t = totals(rec), parts = rec.parts || [];
-    const qs = (r.questions || []).map(q => `<tr><td>${esc(labels[q.part] || (parts.find(p => p.key === q.part) || {}).label || q.part)} · <b>${esc(q.q)}</b></td><td>${esc(q.why)}</td><td class="n">${+q.got} / ${+q.max}</td></tr>`).join('');
+    const ic = v => v === 'right' ? '<b style="color:#16a34a">✓</b>' : v === 'wrong' ? '<b style="color:#dc2626">✗</b>' : v === 'partial' ? '<b style="color:#d97706">◐</b>' : '';
+    const qs = (r.questions || []).map(q => `<tr><td>${ic(q.verdict)} ${esc(labels[q.part] || (parts.find(p => p.key === q.part) || {}).label || q.part)} · <b>${esc(q.q)}</b></td><td>${q.answer ? '<span class="dim">Answer:</span> ' + esc(q.answer) + '<br>' : ''}${esc(q.why)}</td><td class="n">${+q.got} / ${+q.max}</td></tr>`).join('');
     return `<div class="aim"><b class="t">🤖 Claude's marks — a suggestion. Check them; the boxes below are filled in. Change anything, then Send.</b>
-      <div>${parts.map(p => `${esc(p.label)}: <b>${t[p.key] != null ? t[p.key] : '—'} / ${p.max}</b>`).join(' · ')}${r.name_on_paper ? ` <span class="dim">· name on paper: ${esc(r.name_on_paper)}</span>` : ''}</div>
+      <div>${(r.questions || []).length ? `<b style="color:#16a34a">✓ ${(r.questions || []).filter(q => q.verdict === 'right').length}</b> · <b style="color:#dc2626">✗ ${(r.questions || []).filter(q => q.verdict === 'wrong').length}</b> · <b style="color:#d97706">◐ ${(r.questions || []).filter(q => q.verdict === 'partial').length}</b> &nbsp; ` : ''}${parts.map(p => `${esc(p.label)}: <b>${t[p.key] != null ? t[p.key] : '—'} / ${p.max}</b>`).join(' · ')}${r.name_on_paper ? ` <span class="dim">· name on paper: ${esc(r.name_on_paper)}</span>` : ''}</div>
       ${qs ? `<details${(r.questions || []).length <= 12 ? ' open' : ''}><summary>Question by question (${(r.questions || []).length})</summary><table><tr><th>Question</th><th>Why</th><th>Marks</th></tr>${qs}</table></details>` : ''}
       ${r.doubts ? `<div class="dbt"><b>⚠ Please check:</b> ${esc(r.doubts)}</div>` : ''}
       <div class="dim" style="margin-top:6px">${esc(rec.model || '')}${rec.cost ? ' · ≈ $' + rec.cost.toFixed(2) : ''} · marked ${ago(rec.doneAt)}</div></div>`;
@@ -166,5 +167,85 @@
     return '✓ Connected. Claude key found. (Deploy the newest Apps Script to also check the key.)';
   }
 
-  window.EICT_AIM = { pingText, init, url, call, upload, scheme, saveScheme, settings, start, poll, get, save, totals, panel, why, monthCost, MODELS, css, esc };
+  /* ---------- papers marked the moment a student sends them (the Apps Script keeps the list) ---------- */
+  async function jobs() { const r = await call({ action: 'jobs' }); return r.ok ? r.jobs || {} : {}; }
+  async function jobDone(ids) { if (ids.length) await call({ action: 'jobdone', ids }); }
+  async function sync(o) { return call({ action: 'sync', ...o }); }
+
+  /* ---------- the marked PDF: the student's pages with ✓ / ✗ and marks, then the marking report ---------- */
+  const B64 = d => { const b = atob(d), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+  const load = src => new Promise(ok => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = ok; document.head.appendChild(sc); });
+  async function pdfLib() {
+    if (window.PDFLib) return window.PDFLib;
+    for (const u of [window.EICT_PDFLIB_URL, 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js', 'https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js'].filter(Boolean)) {
+      await load(u); if (window.PDFLib) return window.PDFLib; }
+    throw new Error('Could not load the PDF maker. Check the internet and try again.');
+  }
+  const ascii = t => String(t == null ? '' : t).replace(/[^\x20-\x7E]/g, '').slice(0, 24);
+  /* an image the PDF can hold (webp/gif → jpeg through a canvas) */
+  async function imgBytes(mime, data) {
+    if (mime === 'image/png' || mime === 'image/jpeg') return { png: mime === 'image/png', bytes: B64(data) };
+    const im = await new Promise((ok, no) => { const x = new Image(); x.onload = () => ok(x); x.onerror = no; x.src = 'data:' + mime + ';base64,' + data; });
+    const cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight; cv.getContext('2d').drawImage(im, 0, 0);
+    return { png: false, bytes: B64(cv.toDataURL('image/jpeg', .9).split(',')[1]) };
+  }
+  /* report pages drawn on a canvas, so Sinhala text prints right */
+  function reportPages(rec, meta) {
+    const W = 1240, H = 1754, M = 90, r = rec.result || {}, t = totals(rec), parts = rec.parts || [];
+    const F = "'Noto Sans Sinhala','Iskoola Pota','Nirmala UI',system-ui,sans-serif";
+    const pages = []; let cv, g, y;
+    const page = () => { cv = document.createElement('canvas'); cv.width = W; cv.height = H; g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.textBaseline = 'top'; y = M; pages.push(cv); };
+    const lines = (txt, font, maxW) => { g.font = font; const out = []; String(txt || '').split('\n').forEach(par => { let ln = ''; par.split(/\s+/).forEach(w => { const tr = ln ? ln + ' ' + w : w; if (g.measureText(tr).width > maxW && ln) { out.push(ln); ln = w; } else ln = tr; }); out.push(ln); }); return out; };
+    const text = (txt, font, color, x, lh, maxW) => { const ls = lines(txt, font, maxW); ls.forEach(l => { if (y + lh > H - M) { page(); } g.font = font; g.fillStyle = color; g.fillText(l, x, y); y += lh; }); };
+    page();
+    text('Marking — ' + (meta.label || ''), 'bold 40px ' + F, '#111827', M, 52, W - 2 * M);
+    text((meta.student || '') + (meta.date ? '  ·  ' + meta.date : ''), '28px ' + F, '#4b5563', M, 40, W - 2 * M); y += 10;
+    text(meta.final != null ? 'Mark: ' + meta.final + ' / ' + (meta.max || 100) : parts.map(p => p.label + ': ' + (t[p.key] != null ? t[p.key] : '—') + ' / ' + p.max).join('    '), 'bold 44px ' + F, '#b91c1c', M, 60, W - 2 * M); y += 16;
+    (r.questions || []).forEach(q => {
+      if (y + 120 > H - M) page();
+      const col = q.verdict === 'right' ? '#16a34a' : q.verdict === 'wrong' ? '#dc2626' : '#d97706', icon = q.verdict === 'right' ? '✓' : q.verdict === 'wrong' ? '✗' : '◐';
+      g.strokeStyle = '#e5e7eb'; g.lineWidth = 2; g.beginPath(); g.moveTo(M, y); g.lineTo(W - M, y); g.stroke(); y += 14;
+      g.font = 'bold 34px ' + F; g.fillStyle = col; g.fillText(icon, M, y);
+      g.fillStyle = '#111827'; g.fillText('Q' + q.q, M + 50, y);
+      const mk = (+q.got) + ' / ' + (+q.max); g.fillStyle = col; g.fillText(mk, W - M - g.measureText(mk).width, y); y += 46;
+      if (q.verdict !== 'right' && q.answer) text('Correct answer: ' + q.answer, '28px ' + F, '#065f46', M + 50, 38, W - 2 * M - 50);
+      if (q.why) text(q.why, '27px ' + F, '#374151', M + 50, 37, W - 2 * M - 50);
+      y += 8;
+    });
+    if (r.feedback) { y += 20; text('Note', 'bold 32px ' + F, '#111827', M, 44, W - 2 * M); text(r.feedback, '28px ' + F, '#374151', M, 39, W - 2 * M); }
+    return pages;
+  }
+  async function buildMarked(rec, files, meta) {
+    const P = await pdfLib(), { PDFDocument, rgb, StandardFonts } = P;
+    const out = await PDFDocument.create(), font = await out.embedFont(StandardFonts.HelveticaBold);
+    for (const f of files) {
+      if (f.mime === 'application/pdf') { const d = await PDFDocument.load(B64(f.data), { ignoreEncryption: true }); (await out.copyPages(d, d.getPageIndices())).forEach(pg => out.addPage(pg)); }
+      else { const im = await imgBytes(f.mime, f.data), img = im.png ? await out.embedPng(im.bytes) : await out.embedJpg(im.bytes);
+        const pg = out.addPage([595.28, 841.89]), k = Math.min(575 / img.width, 822 / img.height);
+        pg.drawImage(img, { x: (595.28 - img.width * k) / 2, y: (841.89 - img.height * k) / 2, width: img.width * k, height: img.height * k }); }
+    }
+    const n = out.getPageCount(), red = rgb(.86, .15, .15), green = rgb(.09, .64, .29), amber = rgb(.85, .47, .02);
+    ((rec.result || {}).questions || []).forEach(q => {
+      const pi = Math.min(n, Math.max(1, +q.page || 1)) - 1, pg = out.getPage(pi), { width: w, height: h } = pg.getSize();
+      const yy = Math.max(40, Math.min(h - 30, h * (1 - Math.max(0, Math.min(1, +q.y || 0))) - 14)), x = w - 92, c = q.verdict === 'right' ? green : q.verdict === 'wrong' ? red : amber;
+      pg.drawRectangle({ x: x - 6, y: yy - 8, width: 92, height: 34, color: rgb(1, 1, 1), opacity: .78, borderColor: c, borderWidth: 1 });
+      if (q.verdict === 'wrong') { pg.drawLine({ start: { x, y: yy - 2 }, end: { x: x + 18, y: yy + 20 }, thickness: 3, color: c }); pg.drawLine({ start: { x, y: yy + 20 }, end: { x: x + 18, y: yy - 2 }, thickness: 3, color: c }); }
+      else { pg.drawLine({ start: { x, y: yy + 9 }, end: { x: x + 7, y: yy }, thickness: 3, color: c }); pg.drawLine({ start: { x: x + 7, y: yy }, end: { x: x + 20, y: yy + 22 }, thickness: 3, color: c });
+        if (q.verdict === 'partial') pg.drawLine({ start: { x: x + 2, y: yy + 18 }, end: { x: x + 18, y: yy + 4 }, thickness: 2, color: c }); }
+      pg.drawText(ascii('Q' + q.q), { x: x + 24, y: yy + 12, size: 8, font, color: rgb(.2, .2, .2) });
+      pg.drawText(ascii((+q.got) + '/' + (+q.max)), { x: x + 24, y: yy, size: 11, font, color: c });
+    });
+    const t = totals(rec), first = out.getPage(0), fs = first.getSize();
+    first.drawText(ascii(meta.final != null ? meta.final + '/' + (meta.max || 100) : (rec.parts || []).map(p => (t[p.key] != null ? t[p.key] : '-') + '/' + p.max).join('  ')), { x: fs.width - 150, y: fs.height - 40, size: 22, font, color: red });
+    for (const cv of reportPages(rec, meta)) { const img = await out.embedPng(B64(cv.toDataURL('image/png').split(',')[1])); const pg = out.addPage([595.28, 841.89]); pg.drawImage(img, { x: 0, y: 0, width: 595.28, height: 841.89 }); }
+    return new Blob([await out.save()], { type: 'application/pdf' });
+  }
+  async function marked(rec, url, meta) {
+    const r = await call({ action: 'file', url });
+    if (!r.ok) throw new Error(why(r.error || 'ai'));
+    return buildMarked(rec, r.files || [], meta);
+  }
+  async function uploadBlob(kind, meta, blob, name) { return upload(kind, meta, [new File([blob], (name || 'marked') + '.pdf', { type: 'application/pdf' })]); }
+
+  window.EICT_AIM = { jobs, jobDone, sync, marked, buildMarked, uploadBlob, pingText, init, url, call, upload, scheme, saveScheme, settings, start, poll, get, save, totals, panel, why, monthCost, MODELS, css, esc };
 })();

@@ -1929,6 +1929,7 @@ async function doSend(i){
   if(err) return toast('Not sent: '+(/permission/i.test(err.code||'')?'sign out, sign in again and retry':'check your internet and try again'));
   SENT[i]={link:r.link, at:sub.at, late};
   save(true);
+  autoMark(i);
   $('#ov').classList.remove('on'); document.body.style.overflow='';
   toast(late?'Sent \u2014 marked late':'Sent to sir');
   paint();
@@ -1975,6 +1976,15 @@ function openWeek(i){
   $('#ov').classList.add('on'); document.body.style.overflow='hidden';
   PUW=i; PZ=null; PUFB=null; PUSTART=-1; drawPU();
   if(m) showScheme(i);
+}
+/* tell sir's Apps Script the paper is in, so it can be marked straight away
+   (it checks the paper is really this student's; nothing to wait for here) */
+async function autoMark(i){
+  try{ if(!FB||!FB.auth.currentUser) return;
+    const c=await FB.getDoc(FB.doc(FB.db,'cp','_settings')), u=c.exists()&&c.data().uploadUrl; if(!u) return;
+    const token=await FB.auth.currentUser.getIdToken();
+    fetch(u,{method:'POST',body:JSON.stringify({action:'auto',token,week:i,track:'journeySin'})}).catch(()=>{});
+  }catch(e){}
 }
 /* the marking scheme: sir's rules let a student read it only after they sent
    this paper and sir sent their mark */

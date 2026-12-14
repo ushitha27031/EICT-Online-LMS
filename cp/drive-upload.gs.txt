@@ -49,6 +49,7 @@ function doGet() {
 function doPost(e) {
   try {
     var q = JSON.parse(e.postData.contents);
+    if (q.action === 'auto') return out(autoMark(q));
     if (q.action) return out(teacher(q));
     var uid = claim(q.token, 'user_id');
     if (!uid || !/^[A-Za-z0-9_-]{1,64}$/.test(String(q.cp || ''))) return out({ ok: false, error: 'signin' });
@@ -111,6 +112,9 @@ function teacher(q) {
       top = sub(sub(root(), 'Weekly papers'), 'W' + pad(+q.week + 1));
       folder = sub(top, clean(q.code) + ' ' + clean(q.name));
       name = clean(q.code) + ' W' + pad(+q.week + 1) + ' (added by sir)';
+    } else if (q.kind === 'marked-week') {
+      folder = sub(weekFolder(q.root, q.medium, +q.week), 'Answer sheets');
+      name = clean(q.code) + ' ' + clean(q.name) + ' - Week ' + pad(+q.week + 1) + ' marked';
     } else if (q.kind === 'paper') {
       if (!/^[A-Za-z0-9_-]{1,64}$/.test(String(q.cp || ''))) return { ok: false, error: 'checkpoint' };
       var cp = read('cp/' + q.cp, q.token);
@@ -124,6 +128,10 @@ function teacher(q) {
   }
   if (a === 'mark') return mark(q);
   if (a === 'result') return result(q);
+  if (a === 'jobs') return jobs();
+  if (a === 'jobdone') { (q.ids || []).forEach(function (id) { props().deleteProperty('job_' + String(id).replace(/[^A-Za-z0-9_-]/g, '_')); }); return { ok: true }; }
+  if (a === 'sync') return sync(q);
+  if (a === 'file') return file(q);
   return { ok: false, error: 'action' };
 }
 
@@ -148,6 +156,18 @@ function driveId(url) {
 }
 var IMG = { 'image/jpeg': 1, 'image/png': 1, 'image/gif': 1, 'image/webp': 1 };
 function blocksOf(url, label) {
+  var res = [];
+  blobsOf(url, label).forEach(function (b) {
+    var t = String(b.getContentType() || '').toLowerCase().split(';')[0];
+    var data = Utilities.base64Encode(b.getBytes());
+    if (t === 'application/pdf') res.push({ type: 'document', source: { type: 'base64', media_type: t, data: data } });
+    else if (IMG[t]) res.push({ type: 'image', source: { type: 'base64', media_type: t, data: data } });
+  });
+  if (!res.length) throw { error: 'type', url: url, label: label };
+  return res;
+}
+/* the file(s) behind a link: a Drive file, every file in a Drive folder, or a public link */
+function blobsOf(url, label) {
   url = String(url || '').trim();
   var blobs = [], id = driveId(url);
   if (id) {
@@ -170,14 +190,76 @@ function blocksOf(url, label) {
   blobs.forEach(function (b) {
     if (!b) return;
     var t = String(b.getContentType() || '').toLowerCase().split(';')[0];
-    var bytes = b.getBytes();
-    if (bytes.length > 30 * 1048576) throw { error: 'big', url: url, label: label };
-    var data = Utilities.base64Encode(bytes);
-    if (t === 'application/pdf') res.push({ type: 'document', source: { type: 'base64', media_type: t, data: data } });
-    else if (IMG[t]) res.push({ type: 'image', source: { type: 'base64', media_type: t, data: data } });
+    if (t !== 'application/pdf' && !IMG[t]) return;
+    if (b.getBytes().length > 30 * 1048576) throw { error: 'big', url: url, label: label };
+    res.push(b);
   });
   if (!res.length) throw { error: 'type', url: url, label: label };
   return res;
+}
+
+/* the student's answer sheet as files, for the website to draw the marks on */
+function file(q) {
+  try {
+    return { ok: true, files: blobsOf(q.url, 'answer sheet').map(function (b) {
+      return { mime: String(b.getContentType()).split(';')[0], data: Utilities.base64Encode(b.getBytes()) }; }) };
+  } catch (x) { if (x && x.error) return { ok: false, error: x.error }; throw x; }
+}
+
+/* Study plan folder → "English Medium" / "Sinhala Medium" → "Week 03" (made if missing) */
+function weekFolder(rootId, medium, week) {
+  var top = null;
+  try { top = DriveApp.getFolderById(String(rootId || '')); } catch (x) {}
+  if (!top) return sub(sub(root(), 'Weekly papers'), 'W' + pad(week + 1));
+  var want = medium === 'si' ? /sinhala/i : /english/i, med = null, it = top.getFolders();
+  while (it.hasNext()) { var f = it.next(); if (want.test(f.getName())) { med = f; break; } }
+  if (!med) med = top.createFolder(medium === 'si' ? 'Sinhala Medium' : 'English Medium');
+  var n = week + 1, re = new RegExp('^\\s*(week|w)\\s*0*' + n + '(\\D|$)', 'i'), wk = null, it2 = med.getFolders();
+  while (it2.hasNext()) { var g = it2.next(); if (re.test(g.getName())) { wk = g; break; } }
+  return wk || med.createFolder('Week ' + pad(n));
+}
+
+/* ---------- marking a paper the moment a student sends it ---------- */
+function props() { return PropertiesService.getScriptProperties(); }
+function sync(q) {
+  var p = props(), all = p.getProperties();
+  Object.keys(all).forEach(function (k) { if (/^sch_/.test(k)) p.deleteProperty(k); });
+  p.setProperty('AUTO', q.auto ? '1' : '0');
+  if (AI_MODELS.indexOf(q.model) >= 0) p.setProperty('MODEL', q.model);
+  p.setProperty('NOTE', String(q.note || '').slice(0, 2000));
+  var n = 0;
+  Object.keys(q.schemes || {}).forEach(function (k) {
+    if (!/^journey(Sin)?_\d{1,2}$/.test(k)) return; var v = q.schemes[k] || {};
+    p.setProperty('sch_' + k, JSON.stringify({ text: String(v.text || '').slice(0, 7000), url: String(v.url || ''), paper: String(v.paper || ''), title: String(v.title || '').slice(0, 120) })); n++;
+  });
+  return { ok: true, schemes: n };
+}
+function autoMark(q) {
+  var uid = claim(q.token, 'user_id'), w = parseInt(q.week, 10), track = q.track === 'journeySin' ? 'journeySin' : 'journey';
+  if (!uid || !(w >= 0 && w < 60)) return { ok: false, error: 'signin' };
+  var p = props();
+  if (p.getProperty('AUTO') !== '1') return { ok: true, skipped: 'off' };
+  var id = uid + '__JW' + w, s = read('submissions/' + id, q.token);             /* read as the student: it must be theirs */
+  if (!s || s.track !== track || !s.link) return { ok: false, error: 'submission' };
+  var sc = JSON.parse(p.getProperty('sch_' + track + '_' + w) || 'null');
+  if (!sc) return { ok: true, skipped: 'noscheme' };
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    var cnt = parseInt(p.getProperty('cnt_' + id) || '0', 10);
+    if (cnt >= 3) return { ok: true, skipped: 'limit' };                          /* a student cannot spend your credits */
+    p.setProperty('cnt_' + id, String(cnt + 1));
+  } finally { lock.releaseLock(); }
+  var r = mark({ id: 'w_' + id, model: p.getProperty('MODEL'), note: p.getProperty('NOTE') || '',
+    scheme: { text: sc.text, files: sc.url ? [sc.url] : [] }, paper: sc.paper,
+    papers: [{ label: 'answer sheet', url: s.link }], parts: [{ key: 'p', label: 'Paper', max: 100 }],
+    label: 'Week ' + (w + 1) + (sc.title ? ' — ' + sc.title : ''), student: (s.name || '') + ' (' + (s.code || '') + ')', lang: track === 'journeySin' ? 'si' : 'en' });
+  p.setProperty('job_' + id, JSON.stringify({ at: Date.now(), link: s.link, batch: r.batch || '', model: r.model || '', error: r.ok ? '' : r.error, label: r.label || '' }));
+  return { ok: true, started: !!r.ok };
+}
+function jobs() {
+  var all = props().getProperties(), o = {};
+  Object.keys(all).forEach(function (k) { if (/^job_/.test(k)) { try { o[k.slice(4)] = JSON.parse(all[k]); } catch (x) {} } });
+  return { ok: true, jobs: o };
 }
 function blobOf(f) {
   var t = f.getMimeType();
@@ -200,6 +282,10 @@ function mark(q) {
     (sc.files || []).forEach(function (u, i) { blocksOf(u, 'scheme ' + (i + 1)).forEach(function (b) { content.push(b); }); });
     if (!content.length) return { ok: false, error: 'noscheme' };
     content[content.length - 1].cache_control = { type: 'ephemeral' };     // the same scheme for every student of this paper
+    if (q.paper) {
+      try { var qp = blocksOf(q.paper, 'question paper'); content.push({ type: 'text', text: 'THE QUESTION PAPER:' }); qp.forEach(function (b) { content.push(b); }); }
+      catch (e) { /* the question paper is a help, not a must */ }
+    }
     (q.papers || []).forEach(function (p) {
       var bl = blocksOf(p.url, p.label);
       papers.push({ type: 'text', text: 'STUDENT ANSWERS — ' + (p.label || 'answer sheet') + ':' });
@@ -260,8 +346,12 @@ var SYSTEM = 'You are an experienced Sri Lankan G.C.E. A/L ICT examiner, marking
 function task(q, parts) {
   return 'TASK: Mark the answer sheet below for ' + (q.student ? String(q.student).slice(0, 80) : 'the student') +
     ' — ' + String(q.label || 'paper').slice(0, 120) + '.\n' +
-    'Report every question or sub-question you marked in "questions" (part = one of: ' + parts.map(function (p) { return p.key + ' = ' + p.label; }).join(', ') +
-    '; q = the question number as printed, e.g. "1", "2(a)(ii)"; got and max in marks; why = one short line: what earned or lost marks).\n' +
+    'Report every question or sub-question you marked in "questions", in order (part = one of: ' + parts.map(function (p) { return p.key + ' = ' + p.label; }).join(', ') +
+    '; q = the question number as printed, e.g. "1", "2(a)(ii)"; got and max in marks; verdict = right (full marks), wrong (no marks) or partial; ' +
+    'answer = the correct answer, short (for MCQ the right option, for a calculation the result); ' +
+    'why = for wrong or partial answers: what is wrong and why marks were lost, so the student learns from it (for an essay-type answer, what was missing); for right answers a few words; ' +
+    'page = on which page of the STUDENT\'S answers this answer is, counting all the student\'s pages in the order given, from 1; ' +
+    'y = how far down that page the answer starts, from 0 (top) to 1 (bottom)). Your marks are drawn on the student\'s pages at that place, so be as exact as you can.\n' +
     'In "parts" give one entry per part with its total, scaled to these maximums: ' +
     parts.map(function (p) { return p.key + ' (' + p.label + ') out of ' + p.max; }).join('; ') +
     '. If the scheme\'s own total for a part differs, scale it to that maximum and say so in "doubts". Round to whole marks (halves allowed).\n' +
@@ -276,8 +366,10 @@ function schema(parts) {
     properties: {
       readable: { type: 'boolean' }, problem: { type: 'string' }, name_on_paper: { type: 'string' },
       questions: { type: 'array', items: { type: 'object', additionalProperties: false,
-        properties: { part: { type: 'string', enum: keys }, q: { type: 'string' }, got: { type: 'number' }, max: { type: 'number' }, why: { type: 'string' } },
-        required: ['part', 'q', 'got', 'max', 'why'] } },
+        properties: { part: { type: 'string', enum: keys }, q: { type: 'string' }, got: { type: 'number' }, max: { type: 'number' },
+          verdict: { type: 'string', enum: ['right', 'wrong', 'partial'] }, answer: { type: 'string' }, why: { type: 'string' },
+          page: { type: 'integer' }, y: { type: 'number' } },
+        required: ['part', 'q', 'got', 'max', 'verdict', 'answer', 'why', 'page', 'y'] } },
       parts: { type: 'array', items: { type: 'object', additionalProperties: false,
         properties: { key: { type: 'string', enum: keys }, got: { type: 'number' }, max: { type: 'number' } }, required: ['key', 'got', 'max'] } },
       feedback: { type: 'string' }, doubts: { type: 'string' } },

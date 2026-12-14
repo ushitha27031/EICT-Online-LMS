@@ -2297,7 +2297,8 @@ async function schFill(){
       if(!url&&!text) return msg('Add a link, a file or the answers first.');
       const fb=await window.FB_READY;
       try{ const v={track:subTrack(),week:i,url,text,name:el.dataset.name&&url===el.dataset.url?el.dataset.name:url===(SCH[i]||{}).url?(SCH[i]||{}).name||'':'',updated:fb.serverTimestamp()};
-        await fb.setDoc(fb.doc(fb.db,'schemes',schId(i)),v); SCH[i]=v; el.innerHTML=''; schFill(); toast('Marking scheme saved for W'+String(i+1).padStart(2,'0')); }
+        await fb.setDoc(fb.doc(fb.db,'schemes',schId(i)),v); SCH[i]=v; el.innerHTML=''; schFill(); toast('Marking scheme saved for W'+String(i+1).padStart(2,'0'));
+        if(window.EICT_AIM){ EICT_AIM.init(fb); const st=await EICT_AIM.settings(); if(st.auto) aiSyncAll(st); } }
       catch(e){ msg('Could not save: '+(e.code||e.message)); } };
     const rm=el.querySelector('.sch-rm'); if(rm) rm.onclick=async()=>{ if(!confirm('Remove the marking scheme of W'+String(i+1).padStart(2,'0')+'?')) return;
       const fb=await window.FB_READY; try{ await fb.deleteDoc(fb.doc(fb.db,'schemes',schId(i))); delete SCH[i]; schFill(); }catch(e){ msg('Could not remove: '+(e.code||e.message)); } };
@@ -2795,6 +2796,11 @@ function drawJourneySubs(){
         <button class="b b2 jw-aimark" type="button">${AIR['w_'+r.id]&&AIR['w_'+r.id].status!=='error'?'🤖 Mark again with AI':'🤖 Mark with AI'}</button>
         <button class="b b3 jw-up" type="button">📎 Upload paper</button><input type="file" class="jw-upf" hidden accept="application/pdf,image/*" multiple>
         ${r.bySir?'<span class="hint" style="margin:0">Paper added by you</span>':''}</div>
+      <div class="aim-row jw-aiok" style="margin:0 0 10px;display:none">
+        <button class="b b3 jw-see" type="button">👁 See the marked paper</button>
+        <button class="b b3 jw-dl" type="button">⬇ Download it</button>
+        <button class="b b3 jw-fix" type="button">📎 Upload my corrected PDF</button><input type="file" class="jw-fixf" hidden accept="application/pdf,image/*" multiple>
+        <button class="b b1 jw-approve" type="button">✅ Approve &amp; send to ${esc((r.name||'student').split(' ')[0])}</button></div>
       <div class="jw-b">
         <input class="jw-mark" type="number" min="0" max="100" placeholder="Mark /100">
         <input class="jw-sheet" placeholder="Link to the paper you marked (optional)">
@@ -2835,6 +2841,15 @@ const AIPARTS=[{key:'p',label:'Paper',max:100}];
 async function aiLoad(fb){
   if(!window.EICT_AIM) return; EICT_AIM.init(fb);
   AIR={}; try{ const q=await fb.getDocs(fb.collection(fb.db,'aimark')); q.forEach(d=>{ AIR[d.id]=d.data(); }); }catch(e){}
+  /* papers the Apps Script sent to Claude by itself, the moment the student sent them */
+  try{ const J=await EICT_AIM.jobs(), done=[];
+    for(const sid of Object.keys(J)){ const j=J[sid], aid='w_'+sid, cur=AIR[aid]; done.push(sid);
+      if(cur&&['ready','approved'].includes(cur.status)&&(cur.sentAt||0)>=j.at) continue;
+      if(cur&&cur.status==='working'&&cur.batch===j.batch) continue;
+      AIR[aid]=await EICT_AIM.save(aid,j.batch?{status:'working',batch:j.batch,model:j.model,parts:AIPARTS,sentAt:j.at,auto:true,result:null,error:''}
+        :{status:'error',error:j.error||'ai',auto:true,sentAt:j.at,label:j.label||''}); }
+    await EICT_AIM.jobDone(done); }catch(e){}
+  const set=await EICT_AIM.settings(); if(set.auto) aiSyncAll(set);
   clearInterval(AITIMER); AITIMER=setInterval(aiTick,40000); aiTick();
 }
 async function aiTick(){
@@ -2848,6 +2863,7 @@ function aiPaint(aid){
   const rec=AIR[aid]; box.innerHTML=EICT_AIM.panel(rec);
   const card=box.closest('.jw'), b=card&&card.querySelector('.jw-aimark');
   if(b){ b.disabled=rec&&['sending','working'].includes(rec.status); b.textContent=rec&&rec.status!=='error'?'🤖 Mark again with AI':'🤖 Mark with AI'; }
+  const okRow=card&&card.querySelector('.jw-aiok'); if(okRow) okRow.style.display=rec&&rec.status==='ready'?'':'none';
   if(rec&&rec.status==='ready'&&card){
     const t=EICT_AIM.totals(rec), m=card.querySelector('.jw-mark'), n=card.querySelector('.jw-note');
     if(m&&!m.value&&t.p!=null) m.value=Math.round(t.p);
@@ -2860,18 +2876,78 @@ function aiWire(box){
   box.querySelectorAll('.jw-aimark').forEach(b=>b.onclick=()=>aiMark(JW.find(x=>x.id===b.closest('.jw').dataset.id)));
   box.querySelectorAll('.jw-up').forEach(b=>b.onclick=()=>b.parentNode.querySelector('.jw-upf').click());
   box.querySelectorAll('.jw-upf').forEach(f=>f.onchange=()=>aiReplace(JW.find(x=>x.id===f.closest('.jw').dataset.id),f));
+  const R=b=>JW.find(x=>x.id===b.closest('.jw').dataset.id);
+  box.querySelectorAll('.jw-see').forEach(b=>b.onclick=()=>aiPdf(R(b),b,'see'));
+  box.querySelectorAll('.jw-dl').forEach(b=>b.onclick=()=>aiPdf(R(b),b,'dl'));
+  box.querySelectorAll('.jw-fix').forEach(b=>b.onclick=()=>b.parentNode.querySelector('.jw-fixf').click());
+  box.querySelectorAll('.jw-fixf').forEach(f=>f.onchange=()=>aiFix(R(f),f));
+  box.querySelectorAll('.jw-approve').forEach(b=>b.onclick=()=>aiApprove(R(b),b));
 }
 async function aiMark(r,quiet){
   if(!r) return;
   const aid='w_'+r.id, wk=(RM.weeks||[])[r.week]||{};
   AIR[aid]={status:'sending'}; aiPaint(aid);
-  AIR[aid]=await EICT_AIM.start(aid,{scheme:await aiSchemeOf(r.track,r.week),papers:[{label:'answer sheet',url:r.link}],parts:AIPARTS,
+  AIR[aid]=await EICT_AIM.start(aid,{scheme:await aiSchemeOf(r.track,r.week),paper:(wk.paper||{}).url||'',papers:[{label:'answer sheet',url:r.link}],parts:AIPARTS,
     label:'Week '+((r.week||0)+1)+(wk.title?' — '+wk.title:''),student:(r.name||'')+' ('+(r.code||'')+')',lang:aiLang()});
   aiPaint(aid);
   if(!quiet&&AIR[aid].status==='error') toast(EICT_AIM.why(AIR[aid].error));
 }
 async function aiApproved(aid,val){ if(window.EICT_AIM&&AIR[aid]&&AIR[aid].status==='ready'){
   const t=EICT_AIM.totals(AIR[aid]); AIR[aid]=await EICT_AIM.save(aid,{status:'approved',sent:val,ai:t.p!=null?t.p:null,approvedAt:Date.now()}); } }
+/* ---------- the marked PDF: see it, download it, replace it, approve it ---------- */
+const MPDF={};                                  /* aid → {blob, url} built in this browser */
+const aiMeta=r=>({label:'Week '+((r.week||0)+1)+' — '+(((RM.weeks||[])[r.week]||{}).title||''),student:(r.name||'')+' ('+(r.code||'')+')',date:new Date().toLocaleDateString('en-GB')});
+/* the mark in the box is the one printed on the paper (sir may have changed Claude's) */
+async function aiBuild(r){
+  const aid='w_'+r.id, card=document.querySelector('.jw[data-id="'+r.id+'"]'), v=card&&card.querySelector('.jw-mark').value.trim(), fin=v===''?null:+v;
+  if(MPDF[aid]&&MPDF[aid].link===r.link&&MPDF[aid].fin===fin) return MPDF[aid];
+  const blob=await EICT_AIM.marked(AIR[aid],r.link,{...aiMeta(r),final:fin,max:100});
+  return MPDF[aid]={blob,url:URL.createObjectURL(blob),link:r.link,fin};
+}
+async function aiPdf(r,b,how){
+  if(!r) return; const t=b.textContent; b.disabled=true; b.textContent='Making the PDF…';
+  const w=how==='see'?window.open('','_blank'):null;
+  try{ const m=await aiBuild(r);
+    if(how==='see'){ if(w) w.location=m.url; else window.open(m.url,'_blank'); }
+    else { const a=document.createElement('a'); a.href=m.url; a.download=(r.code||'paper')+' Week '+String((r.week||0)+1).padStart(2,'0')+' marked.pdf'; document.body.appendChild(a); a.click(); a.remove(); } }
+  catch(e){ if(w) w.close(); alert(e.message||e); }
+  b.disabled=false; b.textContent=t;
+}
+const aiFolder=async()=>{ const s=await EICT_AIM.settings(); const m=/folders\/([A-Za-z0-9_-]{10,})/.exec(s.folder||'')||/^([A-Za-z0-9_-]{20,})$/.exec(s.folder||''); return m?m[1]:''; };
+const aiUpMeta=async r=>({root:await aiFolder(),medium:r.track==='journeySin'?'si':'en',week:r.week||0,code:r.code||'',name:r.name||''});
+/* sir fixed the PDF himself: it goes to the same Answer sheets folder, and its link is the one sent */
+async function aiFix(r,f){
+  if(!r||!f.files.length) return; const fs=[...f.files]; f.value='';
+  const card=document.querySelector('.jw[data-id="'+r.id+'"]'), b=card.querySelector('.jw-fix'); b.disabled=true; b.textContent='Uploading…';
+  const j=await EICT_AIM.upload('marked-week',await aiUpMeta(r),fs); b.disabled=false; b.textContent='📎 Upload my corrected PDF';
+  if(!j.ok) return alert(EICT_AIM.why(j.error));
+  card.querySelector('.jw-sheet').value=j.url; toast('Your corrected PDF is uploaded — press ✅ Approve & send');
+}
+/* approve: Claude's PDF (or sir's corrected one) goes to Drive → Week NN → Answer sheets, and the mark goes to the student */
+async function aiApprove(r,b){
+  if(!r) return; const card=document.querySelector('.jw[data-id="'+r.id+'"]'), sEl=card.querySelector('.jw-sheet');
+  const mEl=card.querySelector('.jw-mark'); if(!mEl.value.trim()) return mEl.focus();
+  b.disabled=true; const t=b.textContent;
+  try{
+    if(!sEl.value.trim()){ b.textContent='Making the PDF…'; const m=await aiBuild(r);
+      b.textContent='Saving to Drive…'; const j=await EICT_AIM.uploadBlob('marked-week',await aiUpMeta(r),m.blob,(r.code||'paper')+' marked');
+      if(!j.ok) throw new Error(EICT_AIM.why(j.error)); sEl.value=j.url; }
+    b.textContent='Sending…';
+    await sendMark(r.id,mEl,sEl,card.querySelector('.jw-note'),card.querySelector('.jw-send'));
+  }catch(e){ alert('Not sent: '+(e.message||e)); }
+  b.disabled=false; b.textContent=t;
+}
+/* the Apps Script needs each week's scheme to mark on its own */
+async function aiSyncAll(set){
+  const fb=await window.FB_READY, schemes={};
+  try{ const [q,r1,r2]=await Promise.all([fb.getDocs(fb.collection(fb.db,'schemes')),fb.getDoc(fb.doc(fb.db,'site','roadmap')),fb.getDoc(fb.doc(fb.db,'site','roadmapSin'))]);
+    const R={journey:r1.exists()&&r1.data().json?JSON.parse(r1.data().json):{weeks:[]},journeySin:r2.exists()&&r2.data().json?JSON.parse(r2.data().json):{weeks:[]}};
+    q.forEach(d=>{ const v=d.data(); if(!R[v.track]) return; const w=(R[v.track].weeks||[])[v.week]||{};
+      schemes[v.track+'_'+v.week]={text:v.text||'',url:v.url||'',paper:(w.paper||{}).url||'',title:w.title||''}; });
+  }catch(e){ return; }
+  return EICT_AIM.sync({auto:!!set.auto,model:set.model||'',note:set.note||'',schemes});
+}
+
 /* sir's own copy of the paper: a broken link, or the wrong file */
 async function aiReplace(r,f){
   if(!r||!f.files.length) return; const fs=[...f.files]; f.value='';
@@ -2916,13 +2992,19 @@ async function aiSchDraw(){
     <p class="hint">The marking scheme of each week is added in <b>Study plan</b> → the week → <b>📝 Marking scheme</b>. Claude marks against it, and students see it only after you send their mark.</p>
     <div class="grid2"><div class="fld"><label>Claude model</label><select id="aiModel">${EICT_AIM.MODELS.map(([v,l])=>`<option value="${v}" ${(set.model||'claude-opus-5-5')===v?'selected':''}>${esc(l)}</option>`).join('')}</select></div>
       <div class="fld"><label>Instructions for every paper (optional)</label><input id="aiGenNote" value="${esc(set.note||'')}" placeholder="e.g. Be strict with units; half marks allowed"></div></div>
+    <label class="sw" style="margin:4px 0 12px"><input type="checkbox" id="aiAuto" ${set.auto?'checked':''}> <b>Mark every paper automatically</b> the moment a student sends it (needs that week's marking scheme). You still check and approve each one.</label>
+    <div class="fld"><label>Drive folder for the marked answer sheets (your study plan folder with "English Medium" and "Sinhala Medium")</label>
+      <input id="aiFolder" class="mono" value="${esc(set.folder||'')}" placeholder="https://drive.google.com/drive/folders/…">
+      <span class="hint">Each approved paper is saved in <b>English/Sinhala Medium → Week NN → Answer sheets</b> (made if missing).</span></div>
     <div class="aim-row"><button class="b b1" type="button" data-ai="schSave">Save</button><button class="b b3" type="button" data-ai="ping">Test the connection</button><span id="aiSchMsg" class="hint" style="margin:0"></span></div></div>`;
 }
 async function aiBarClick(e){
   const b=e.target.closest('[data-ai]'); if(!b) return; const k=b.dataset.ai, p=$('#aiPanel');
   if(k==='sch'||k==='add'){ AIOPEN=AIOPEN===k?'':k; return drawAIBar(); }
   if(k==='schSave'){ b.disabled=true;
-    try{ await EICT_AIM.saveScheme('_settings',{model:$('#aiModel').value,note:$('#aiGenNote').value.trim()});
+    try{ const set={model:$('#aiModel').value,note:$('#aiGenNote').value.trim(),auto:$('#aiAuto').checked,folder:$('#aiFolder').value.trim()};
+      await EICT_AIM.saveScheme('_settings',set);
+      const sy=await aiSyncAll(set); if(sy&&!sy.ok){ $('#aiSchMsg').textContent='Saved here, but the Apps Script did not take it: '+EICT_AIM.why(sy.error); b.disabled=false; return; }
       $('#aiSchMsg').textContent='✓ Saved'; }catch(x){ $('#aiSchMsg').textContent='Could not save: '+(x.code||x.message); }
     b.disabled=false; return; }
   if(k==='ping'){ $('#aiSchMsg').textContent='Checking…'; const j=await EICT_AIM.call({action:'ping'});
