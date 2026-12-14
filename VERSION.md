@@ -31,6 +31,10 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
   while a class is running. A class that is past its time and not started shows in red. Below that: classes
   held, classes to go and the rupees earned today.
 - Alerts tab → **One class lasts** (45 min to 3 hours, default 1 hour) sets the "ends about" time.
+- **Online or physical, changed by sir:** Admin → **Students** → a student's card → **🔁 Online / physical…**
+  switches them between Online on Zoom, Home visit · Colombo and Home visit · Gampaha. This fixes students who
+  picked the wrong one. The normal price follows the new choice (a special price stays). Sir is asked whether
+  unpaid classes already held should take the new price. Students still cannot change it themselves.
 
 **5.22.0** (15 Dec 2026) — **A special price for a one-to-one student**:
 - Admin → **Students** → a student's card → **✏️ Price**: type the price per class for that student, online or home
