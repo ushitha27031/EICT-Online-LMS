@@ -34,7 +34,8 @@
   const MEDIUM = { 'AL-27': 'English Medium', 'AL-27-SI': 'Sinhala Medium', 'AL-28': '2028 A/L' };
   const PICKS = [{ g: 'live', name: 'Live' }, { g: 'solo', name: 'Private' }, { g: 'all', name: 'All (Live + Private)' }];
   /* "AL-27.solo" → "English Medium Private" */
-  const aud = key => { const [b, g] = String(key).split('.'); const p = PICKS.find(x => x.g === g); return (MEDIUM[b] || B(b).name) + ' ' + (p ? p.name : g === 'rec' ? 'Recorded' : g); };
+  let NAMES = {};                                             /* uid → "Name (code)", for one-by-one sends */
+  const aud = key => { if (/^u:/.test(key)) return NAMES[key.slice(2)] || 'a student'; const [b, g] = String(key).split('.'); const p = PICKS.find(x => x.g === g); return (MEDIUM[b] || B(b).name) + ' ' + (p ? p.name : g === 'rec' ? 'Recorded' : g); };
   const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const SL = 330 * 60000;                                    /* Sri Lanka is UTC+5:30, all year */
   const AHEAD = 60 * 3600000;                                /* schedule reminders up to 60 hours ahead */
@@ -186,6 +187,18 @@
       F.getDocs(F.query(F.collection(FB.db, 'alertLog'), F.orderBy('sentAt', 'desc'), F.limit(25))).catch(() => null),
       F.getDocs(F.collection(FB.db, 'students')).catch(() => null)]);
     const cnt = {}; if (st) st.forEach(d => { const v = d.data(); if (!v.batch) return; const k = v.batch + '.' + grpOf(v.track); cnt[k] = (cnt[k] || 0) + 1; });
+    /* every student, for choosing one by one; a phone topic if they turned on their own notifications */
+    const PH = {}; if (al) al.forEach(d => { const v = d.data(); if (v.topic) PH[d.id] = v.topic; });
+    const GN = { live: 'Live', solo: 'Private', rec: 'Recorded', other: 'no class type' };
+    const STUDS = []; NAMES = {};
+    if (st) st.forEach(d => { const v = d.data(); if (!v.batch && !v.code) return;
+      STUDS.push({ uid: d.id, name: v.name || '(no name)', code: v.code || '', batch: v.batch || '', grp: grpOf(v.track), topic: PH[d.id] || '' });
+      NAMES[d.id] = (v.name || 'Student') + (v.code ? ' (' + v.code + ')' : ''); });
+    STUDS.sort((x, y) => (x.batch || '~').localeCompare(y.batch || '~') || x.name.localeCompare(y.name));
+    const stuRows = () => { let last = null; return STUDS.map(x => { const h = x.batch !== last ? (last = x.batch, `<div class="nt-uh" style="font-weight:700;margin:8px 4px 2px">${esc(MEDIUM[x.batch] || B(x.batch).name || 'No batch')}</div>`) : '';
+      return h + `<label class="nt-ur" data-q="${esc((x.name + ' ' + x.code).toLowerCase())}" style="display:flex;gap:8px;align-items:center;padding:5px 6px;border-radius:8px;font-weight:400;cursor:pointer">
+        <input type="checkbox" class="nt-u" value="${esc(x.uid)}" style="width:auto"> <span style="flex:1">${esc(x.name)} <span class="hint">· ${esc(x.code || 'no number')} · ${esc(GN[x.grp])}</span></span>
+        <span class="hint" title="${x.topic ? 'Gets it on the phone' : 'Has not turned on phone notifications — sees it in 🔔 Alerts on the site'}">${x.topic ? '📱 phone' : '🌐 site only'}</span></label>`; }).join(''); };
     const n = k => cnt[k] || 0, plural = x => x + ' student' + (x === 1 ? '' : 's');
     const nPick = (b, g) => g === 'all' ? GROUPS.reduce((s, x) => s + n(b + '.' + x.id), 0) : n(b + '.' + g);
     const subs = {}; if (al) al.forEach(d => { const v = d.data(); (subs[v.batch] = subs[v.batch] || []).push(v); });
@@ -213,6 +226,11 @@
       <div class="fld"><label>To</label><div id="ntTo" style="display:flex;flex-direction:column;gap:8px">${BATCHES.map(b => `<div class="nt-to" data-b="${b.id}" style="display:flex;gap:14px;flex-wrap:wrap;align-items:center">
           <b style="min-width:150px">${esc(MEDIUM[b.id] || b.name)}</b>${PICKS.map(p => `<label style="display:inline-flex;gap:6px;align-items:center;font-weight:400"><input type="checkbox" value="${b.id}.${p.g}" data-g="${p.g}" style="width:auto"> ${esc(p.name)} <span class="hint">(${nPick(b.id, p.g)})</span></label>`).join('')}</div>`).join('')}</div>
         <p class="hint" style="margin:4px 0 0">Private = one to one students. <b>All</b> also reaches recorded-class students and anyone who has not chosen a class type yet.</p></div>
+      <div class="fld"><label>…and/or choose students one by one</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px"><input id="ntQ" placeholder="Search by name or student number" style="flex:1;min-width:200px">
+          <button class="b b3" type="button" id="ntUClear">Clear</button><span id="ntUN" class="hint" style="margin:0">None chosen</span></div>
+        <div id="ntU" style="max-height:300px;overflow:auto;border:1px solid var(--hair,#ddd);border-radius:10px;padding:4px 6px">${stuRows() || '<p class="hint">No students yet.</p>'}</div>
+        <p class="hint" style="margin:4px 0 0">A student you choose gets it on their own phone topic (📱, the one they made with <b>Turn on my notifications</b> in 🔔 Alerts) and in 🔔 Alerts on the site. 🌐 = not on the phone yet: they see it on the site only.</p></div>
       <div class="fld"><label>Quick start</label><div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="b b2 nt-tpl" type="button" data-t="live">🔴 Class starting now</button>
         <button class="b b2 nt-tpl" type="button" data-t="cancel">❌ Class cancelled</button>
@@ -266,32 +284,46 @@
     const syncTo = () => box.querySelectorAll('.nt-to').forEach(r => { const all = r.querySelector('[data-g="all"]').checked;
       r.querySelectorAll('[data-g="live"],[data-g="solo"]').forEach(x => { x.disabled = all; if (all) x.checked = true; }); });
     $('#ntTo').onchange = e => { const x = e.target; if (x.dataset.g === 'all' && !x.checked) x.closest('.nt-to').querySelectorAll('[data-g]').forEach(y => (y.checked = false)); syncTo(); };
+    /* one by one: search, count, clear */
+    const uPicked = () => [...box.querySelectorAll('#ntU .nt-u:checked')].map(x => x.value);
+    const uCount = () => { const n = uPicked().length; $('#ntUN').textContent = n ? n + ' student' + (n > 1 ? 's' : '') + ' chosen' : 'None chosen'; };
+    $('#ntU').onchange = uCount;
+    $('#ntQ').oninput = () => { const q = $('#ntQ').value.trim().toLowerCase();
+      box.querySelectorAll('#ntU .nt-ur').forEach(r => { r.style.display = !q || r.dataset.q.includes(q) ? '' : 'none'; }); };
+    $('#ntUClear').onclick = () => { box.querySelectorAll('#ntU .nt-u').forEach(x => (x.checked = false)); uCount(); };
     const say = (el, t, bad) => { $(el).innerHTML = `<b style="color:${bad ? 'var(--signal)' : 'var(--live)'}">${t}</b>`; };
 
     async function send(selfOnly) {
-      const to = norm([...box.querySelectorAll('#ntTo input:checked')].map(x => x.value));
+      const to = norm([...box.querySelectorAll('#ntTo input:checked')].map(x => x.value)), ids = uPicked();
+      const who = [...to.map(aud), ...(ids.length > 6 ? ids.slice(0, 5).map(u => NAMES[u]).concat(['and ' + (ids.length - 5) + ' more']) : ids.map(u => NAMES[u]))].join(', ');
       const title = $('#ntTitle').value.trim(), msg = $('#ntMsg').value.trim(), link = $('#ntLink').value.trim();
       if (!title || !msg) return say('#ntSendMsg', 'Write a title and a message.', true);
-      if (!selfOnly && !to.length) return say('#ntSendMsg', 'Tick at least one group (Live, Private or All).', true);
+      if (!selfOnly && !to.length && !ids.length) return say('#ntSendMsg', 'Tick a group (Live, Private or All) or choose students.', true);
       let delay = '', at = $('#ntAt').value;
       if (at && !selfOnly) { const t = slTime(+at.slice(0, 4), +at.slice(5, 7) - 1, +at.slice(8, 10), at.slice(11, 16));
         if (t < Date.now() + 30000) return say('#ntSendMsg', 'That time has already passed.', true);
         if (t > Date.now() + 3 * 86400000 - 60000) return say('#ntSendMsg', 'ntfy can hold a message for at most 3 days. Pick an earlier time.', true);
         delay = String(Math.round(t / 1000)); at = t; } else at = 0;
-      if (!selfOnly && !confirm(`Send "${title}" to ${to.map(aud).join(', ')}${at ? ' at ' + fmt(at) : ' now'}?`)) return;
+      if (!selfOnly && !confirm(`Send "${title}" to ${who}${at ? ' at ' + fmt(at) : ' now'}?`)) return;
       const btn = selfOnly ? $('#ntSelf') : $('#ntSend'); btn.disabled = true;
       try {
         const tgs = selfOnly ? [{ topic: await topic('_sir'), batch: (to[0] || 'AL-27').split('.')[0] }] : await targets(to);
+        const noPhone = [];
+        if (!selfOnly) for (const u of ids) { const x = STUDS.find(y => y.uid === u); if (!x) continue;
+          if (x.topic) { if (!tgs.some(t => t.topic === x.topic)) tgs.push({ topic: x.topic, batch: x.batch || 'AL-27' }); } else noPhone.push(x.name); }
         const res = [];
         for (const t of tgs) res.push(await publish({ topic: t.topic, title: 'EICT · ' + title, message: msg, tags: ['loudspeaker'],
           priority: $('#ntHigh').checked ? 5 : 3, click: link || site(B(t.batch).page), delay }));
         const bad = res.filter(r => !r.ok);
         if (selfOnly) { say('#ntSendMsg', bad.length ? 'Not sent: ' + esc(bad[0].why) : 'Preview sent to your own topic. Students did not get it.', bad.length); return; }
         /* "to" picks the groups; "batches" (for pages from before groups) lists only the batches sent to All */
-        if (!bad.length && $('#ntBoard').checked) await F.addDoc(F.collection(FB.db, 'notices'), { title, msg, link: link || '', to, batches: to.filter(k => k.endsWith('.all')).map(k => k.split('.')[0]), at: at ? new Date(at) : F.serverTimestamp(), by: 'sir' });
-        await log(null, { kind: 'notice', title, to, batches: [...new Set(to.map(k => k.split('.')[0]))], at: at || null, ok: !bad.length, why: bad.length ? bad[0].why : '' });
+        const all = [...to, ...ids.map(u => 'u:' + u)];
+        /* chosen students always get the notice-board copy: it is how those without the phone app see it */
+        if (!bad.length && ($('#ntBoard').checked || ids.length)) await F.addDoc(F.collection(FB.db, 'notices'), { title, msg, link: link || '', to: $('#ntBoard').checked ? all : ids.map(u => 'u:' + u), batches: $('#ntBoard').checked ? to.filter(k => k.endsWith('.all')).map(k => k.split('.')[0]) : [], at: at ? new Date(at) : F.serverTimestamp(), by: 'sir' });
+        await log(null, { kind: 'notice', title, to: all, batches: [...new Set(to.map(k => k.split('.')[0]))], at: at || null, ok: !bad.length, why: bad.length ? bad[0].why : '' });
         if (bad.length) say('#ntSendMsg', 'Some did not go: ' + esc(bad[0].why), true);
-        else { say('#ntSendMsg', (at ? 'Booked for ' + fmt(at) : 'Sent') + ' ✓ to ' + to.map(aud).join(', ') + '.'); $('#ntTitle').value = ''; $('#ntMsg').value = ''; $('#ntAt').value = ''; }
+        else { say('#ntSendMsg', (at ? 'Booked for ' + fmt(at) : 'Sent') + ' ✓ to ' + esc(who) + '.' + (noPhone.length ? ' <span style="font-weight:400">(' + esc(noPhone.join(', ')) + ': site only — no phone notifications turned on yet)</span>' : ''));
+          $('#ntTitle').value = ''; $('#ntMsg').value = ''; $('#ntAt').value = ''; }
       } catch (e) { say('#ntSendMsg', 'Could not send: ' + esc(e.code || e.message), true); }
       finally { btn.disabled = false; }
     }

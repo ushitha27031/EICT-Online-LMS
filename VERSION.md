@@ -16,6 +16,15 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
 
 ---
 
+**5.17.0** (14 Dec 2026) — **Notifications to students one by one**:
+- Admin → Notifications → Send an announcement now has **…and/or choose students one by one**: every
+  student, listed by batch, with a search by name or student number. Tick as many as you like, with or without groups.
+- A chosen student gets it on **their own phone topic**: the private one they made in 🔔 Alerts, now called
+  "📝 Just for me" (marks and sir's messages). They also get it in 🔔 Alerts on the site.
+- The list shows **📱 phone** (gets it on the phone) or **🌐 site only** (has not turned on phone notifications).
+  After sending, sir is told who got it on the site only.
+- No rules change.
+
 **5.16.0** (14 Dec 2026) — **AI marking with Claude** (weekly papers and checkpoints):
 - **Marking scheme** for each week's paper and each checkpoint: type it, add PDFs or photos of it, or both.
 - **🤖 Mark with AI** on a paper (or **Mark all waiting**). The Drive-upload Apps Script sends the student's answer
