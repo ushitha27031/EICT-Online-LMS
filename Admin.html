@@ -2253,9 +2253,6 @@ function drawRoadmap(){
         <div class="fld"><label>Due time</label>
           <input type="time" data-rm="${i}.paper.dueTime" value="${esc((w.paper||{}).dueTime||'23:59')}">
           <span class="hint">Sri Lanka time. Anything sent after this is marked late.</span></div>
-        <div class="fld"><label>Part A — number of MCQ questions</label>
-          <input type="number" min="0" max="60" data-rm="${i}.paper.mcq" value="${esc((w.paper||{}).mcq||'')}" placeholder="e.g. 10 (empty = no MCQ part)">
-          <span class="hint">Students type their MCQ answers on the site when they send the paper.</span></div>
       </div>
       <div class="fld" style="border:1px dashed var(--wire,#ccc);border-radius:12px;padding:12px 14px">
         <label>📝 Marking scheme for this paper <span class="hint" style="font-weight:400">— kept hidden: a student sees it only after they sent this paper <b>and</b> you sent their mark. AI marking uses it too.</span></label>
@@ -2288,8 +2285,8 @@ function schHTML(i){
       ${SCHURL?'<button class="b b3 sch-up" type="button">📎 Upload a file</button><input type="file" class="sch-f" hidden accept="application/pdf,image/*" multiple>':''}</div>
     <textarea class="sch-text" rows="3" style="margin-top:8px" placeholder="…and/or type the answers and marks (optional). Include the MCQ answers, e.g. MCQ: 1-2, 2-3, 3-3 …">${esc(v.text||'')}</textarea>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><span class="hint" style="margin:0">Part A (MCQ) marks</span>
-      <input class="sch-pa" type="number" min="0" max="100" style="width:90px" value="${v.partA!=null?esc(v.partA):+(((RM.weeks||[])[i]||{}).paper||{}).mcq>0?40:''}" placeholder="0">
-      <span class="hint" style="margin:0">out of 100 — Part B (structured / essay) gets the rest. 0 or empty = the whole paper is one part.</span></div>
+      <input class="sch-pa" type="number" min="0" max="100" style="width:90px" value="${v.partA!=null?esc(v.partA):''}" placeholder="e.g. 40">
+      <span class="hint" style="margin:0">out of 100 — the MCQ answers are on the student's paper. Part B (structured / essay) gets the rest. 0 or empty = the whole paper is one part.</span></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">
       <button class="b b2 sch-save" type="button">Save marking scheme</button>${has?'<button class="b b3 sch-rm" type="button">Remove</button>':''}
       <span class="hint sch-msg" style="margin:0">${has?'✓ Saved'+(v.name?' · '+esc(v.name):''):'No marking scheme yet'}</span></div>`;

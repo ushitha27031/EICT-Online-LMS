@@ -1864,7 +1864,6 @@ function sendSheet(i){
     '<div class="tool" style="border-top:0"><input id="dl" placeholder="https://drive.google.com/file/d/..." '+
       'value="'+esc(prev.link||'')+'"></div>'+
     '<div id="dlMsg" style="font-family:var(--m);font-size:13px;margin-top:10px;line-height:1.8"></div>'+
-    mcqBox(w,prev)+
     '<label class="task" style="border-top:0;padding-top:14px" id="edOk">'+
       '<span class="bx"><svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg></span>'+
       '<span>Access is set to <b>Editor</b>, not Viewer</span></label>'+
@@ -1876,18 +1875,6 @@ function sendSheet(i){
   $('#dlTest').onclick=()=>{ const v=($('#dl').value||'').trim(); if(v) window.open(v,'_blank','noopener'); };
   $('#edOk').onclick=e=>{ e.preventDefault(); $('#edOk').classList.toggle('on'); };
 }
-/* Part A: the MCQ answers, typed here (1–5 for each question) */
-function mcqBox(w,prev){
-  const n=Math.max(0,Math.min(60,+((w.paper||{}).mcq)||0)); if(!n) return '';
-  const a=prev.mcq||[];
-  return '<div class="sec" style="margin-top:16px"><h4>Part A \u2014 your MCQ answers</h4>'+
-    '<div style="font-family:var(--m);font-size:12px;color:var(--dim);margin-bottom:8px">Type the number of the answer you chose (1\u20135) for each question.</div>'+
-    '<div id="mcqA" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:8px">'+
-    Array.from({length:n},(_,k)=>'<label style="display:flex;gap:6px;align-items:center;font-family:var(--m);font-size:13px">Q'+(k+1)+
-      '<input class="mcqI" inputmode="numeric" maxlength="1" value="'+(a[k]>0?a[k]:'')+'" style="width:38px;text-align:center;padding:6px 4px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#EAF0FF"></label>').join('')+
-    '</div></div>';
-}
-function mcqRead(){ return [...document.querySelectorAll('#mcqA .mcqI')].map(x=>{ const v=parseInt(String(x.value).trim(),10); return v>=1&&v<=5?v:0; }); }
 function tidy(v){ return String(v||'').replace(/[\u200B-\u200D\uFEFF]/g,'').trim()
   .replace(/^["'<(\[]+|["'>)\].,;]+$/g,'').replace(/\s+/g,''); }
 function driveId(u){ const m=u.match(/\/d\/([A-Za-z0-9_-]{10,})/)||u.match(/[?&]id=([A-Za-z0-9_-]{10,})/)
@@ -1921,8 +1908,7 @@ async function doSend(i){
   if(r.state==='bad'){ checkLink(); return toast('That link cannot be read'); }
   if(!$('#edOk').classList.contains('on'))
     return toast('Confirm the access is set to Editor');
-  const w=ROAD.weeks[i]||{}, mcq=mcqRead();
-  if(mcq.length&&mcq.some(v=>!v)&&!confirm('You have not answered '+mcq.filter(v=>!v).length+' MCQ question(s). Send anyway?')) return;
+  const w=ROAD.weeks[i]||{};
   const at=dueAt(w.paper);
   const late = at!==null ? Date.now()>at : false;
   /* it only counts as sent once sir's list has it: a sheet that never left
@@ -1932,7 +1918,7 @@ async function doSend(i){
   const sub={ uid:UID, code:CODE, name:NAME, whatsapp:PROFILE.whatsapp||'', batch:PROFILE.batch||'',
       track:'journey', paper:'JW'+i, week:i,
       title:'W'+String(i+1).padStart(2,'0')+' \u00B7 '+(w.title||('Week '+(i+1)))+' \u2014 weekend paper',
-      link:r.link, fileId:r.id||'', late, at:new Date().toISOString(), marked:false, ...(mcq.length?{mcq}:{}) };
+      link:r.link, fileId:r.id||'', late, at:new Date().toISOString(), marked:false };
   let err=null;
   for(let k=0;k<3;k++){
     try{ await FB.setDoc(FB.doc(FB.db,'submissions',UID+'__JW'+i),sub); err=null; break; }
@@ -1940,7 +1926,7 @@ async function doSend(i){
   }
   if(btn){ btn.disabled=false; btn.textContent='Send to sir'; }
   if(err) return toast('Not sent: '+(/permission/i.test(err.code||'')?'sign out, sign in again and retry':'check your internet and try again'));
-  SENT[i]={link:r.link, at:sub.at, late, ...(mcq.length?{mcq}:{})};
+  SENT[i]={link:r.link, at:sub.at, late};
   save(true);
   autoMark(i);
   $('#ov').classList.remove('on'); document.body.style.overflow='';

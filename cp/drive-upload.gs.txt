@@ -370,6 +370,8 @@ function task(q, parts) {
     '"summary": the final MARK SUMMARY for the end of the paper: text = each question\'s total, each part\'s total, the TOTAL out of 100, and one line of focus areas; ' +
     'page, x, y, w = an empty area on the last page big enough for about 8 lines (page 0 if there is no room).\n' +
     (q.mcq && q.mcq.length ? 'Part A is the MCQ answers typed on the website: mark each against the scheme as its own question ("1", "2", …, part ' + parts[0].key + ') with page 0 (they are not on the pages).\n' : '') +
+    (parts.length > 1 && /MCQ/i.test(parts[0].label) ? 'Part A is the MCQ answers on the student\'s paper: give each MCQ its own entry in "questions" (q = "1", "2", …), tick or cross each answer on the page, ' +
+      'and in the summary add the line "PART A - MCQ" followed by each answer as "Q1: (2) ✓" (the option the student chose, then ✓ or ✗).\n' : '') +
     '"feedback": 2–4 short, kind, specific sentences to the student about what to improve — in ' + (q.lang === 'si' ? 'Sinhala' : 'English') + '. Notes and the summary in the same language.\n' +
     '"doubts": anything the teacher should check (unclear handwriting, missing pages, an answer the scheme does not cover); empty if none.\n' +
     '"readable": false only if the file is not this student\'s answer sheet, or is blank, or cannot be read at all — then say why in "problem".';
