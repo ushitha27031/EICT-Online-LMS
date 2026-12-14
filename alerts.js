@@ -74,7 +74,7 @@
       F.getDocs(F.query(F.collection(FB.db, 'notices'), F.orderBy('at', 'desc'), F.limit(40))),     /* one-field order: no index to build */
       F.getDoc(F.doc(FB.db, 'alertTopics', ME.batch))                    /* the old one-per-batch topic, if any */
     ]);
-    const mine = v => v.to ? v.to.includes(ME.batch + '.all') || v.to.includes(ME.batch + '.' + ME.grp) : (v.batches || []).includes(ME.batch);
+    const mine = v => v.to ? v.to.includes(ME.batch + '.all') || v.to.includes(ME.batch + '.' + ME.grp) || v.to.includes('u:' + ME.uid) : (v.batches || []).includes(ME.batch);
     ST.mine = a.status === 'fulfilled' && a.value.exists() ? a.value.data() : null;
     ST.batch = b.status === 'fulfilled' && b.value.exists() ? b.value.data().topic : null;
     ST.old = o.status === 'fulfilled' && o.value.exists() ? o.value.data().topic : null;
@@ -130,10 +130,10 @@
     const msg = (t, k) => { $('.eal-msg').className = 'eal-msg ' + (k || 'm'); $('.eal-msg').textContent = t; };
     function drawMine() {
       $('.eal-mine').innerHTML = ST.mine
-        ? topicBox(ST.mine.topic, '📝 My marks — only you', 'Your marks, the moment sir gives them.') +
+        ? topicBox(ST.mine.topic, '📝 Just for me — only you', 'Your marks, and messages sir sends only to you.') +
           '<div class="row"><button class="b" type="button" data-off>Stop my marks notifications</button></div>'
-        : `<div class="tp"><b>📝 My marks — only you</b><small>Makes a private topic just for you.</small>
-            <div class="row"><button class="b p" type="button" data-on>Turn on my marks notifications</button></div></div>`;
+        : `<div class="tp"><b>📝 Just for me — only you</b><small>A private topic just for you: your marks, and messages sir sends only to you.</small>
+            <div class="row"><button class="b p" type="button" data-on>Turn on my notifications</button></div></div>`;
       $('[data-test]').disabled = !ST.mine;
     }
     drawMine();
