@@ -575,6 +575,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
           <div class="pnl pay">
             <p class="eyebrow" style="margin-bottom:14px">Class fee</p>
             <span class="state due" id="lvState"><span class="dot"></span>Checking…</span>
+            <div id="lvMonths" style="margin-top:16px"></div>
             <div class="bank" id="lvBank"></div>
             <button class="btn btn-g" id="lvSlip" style="margin-top:18px">Send my bank slip</button>
           </div>
@@ -1282,6 +1283,7 @@ function paintLive(){
         ${d.toLocaleDateString('en-GB',{month:'short',year:'2-digit'})}${on?' \u2713':''}</span>`); }
     box.innerHTML=`<div style="font-family:var(--m);font-size:11px;letter-spacing:.18em;
         text-transform:uppercase;color:var(--dimmer);margin-bottom:9px">Months paid</div>${cells.join('')}`;
+    lvThisMonth(box,paid);
   })();
   $('#lvState').innerHTML=`<span class="dot" style="${paid?'':'background:var(--gold)'}"></span>${paid?'Paid — materials on the way':'Payment not received yet'}`;
   const j=$('#lvJoin');
@@ -1535,6 +1537,30 @@ const mineThisWeek=()=>(BOOKINGS||[]).filter(b=>b.uid===(me&&me.uid)&&!b.cancell
 /* Every private class sir marked as held is its own charge, kept on the
    booking as held[YYYY-MM-DD]. Older bookings carry one done flag instead,
    which still counts as a single class. */
+/* this month's live class days and fee, under "Months paid" */
+let LV_MONTH;
+async function lvThisMonth(box,paid){
+  const now=new Date(), y=now.getFullYear(), m=now.getMonth();
+  const id=(profile.batch||'')+'_'+y+'-'+String(m+1).padStart(2,'0');
+  if(!LV_MONTH||LV_MONTH.id!==id){
+    LV_MONTH={id,doc:null};
+    try{ if(FB&&profile.batch){ const d=await FB.getDoc(FB.doc(FB.db,'liveMonths',id)); LV_MONTH.doc=d.exists()?d.data():null; } }catch(e){}
+  }
+  const L=(COURSE&&COURSE.live)||{}, doc=LV_MONTH.doc;
+  let days=doc&&Array.isArray(doc.days)?doc.days.slice().sort():null;
+  if(!days){ const t=String(L.day||'').toLowerCase(), want=['sun','mon','tue','wed','thu','fri','sat'].map((d,i)=>t.includes(d)?i:-1).filter(i=>i>=0);
+    days=[]; for(let d=new Date(y,m,1);d.getMonth()===m;d.setDate(d.getDate()+1)) if(want.includes(d.getDay()))
+      days.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')); }
+  const n=String((doc&&doc.fee)||L.fee||'').replace(/,/g,'').match(/\d+/), fee=n?Number(n[0]):0;
+  const on=paid.includes(new Date(y,m,1).toISOString().slice(0,7));
+  if(!days.length&&!fee) return;
+  const el=document.createElement('div');
+  el.style.cssText='margin-top:10px;font-family:var(--m);font-size:12.5px;color:var(--dim);line-height:1.7';
+  el.innerHTML=`<b style="color:var(--paper)">${now.toLocaleDateString('en-GB',{month:'long'})}:</b> ${days.length} class${days.length===1?'':'es'}${days.length?' — '
+    +days.map(d=>new Date(d+'T00:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric'})).join(', '):''}${fee?' · Rs. '+fee.toLocaleString('en-US'):''}
+    · <b style="color:${on?'var(--live-ink)':'var(--gold)'}">${on?'Paid':'Not paid yet'}</b>`;
+  box.querySelectorAll('[data-lvthis]').forEach(x=>x.remove()); el.dataset.lvthis='1'; box.appendChild(el);
+}
 function mySessions(){
   const out=[];
   (BOOKINGS||[]).filter(b=>b.uid===(me&&me.uid)&&b.status==='approved').forEach(b=>{

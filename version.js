@@ -9,7 +9,7 @@
    Claude bumps V, DATE and NOTE with every update.
    ============================================================ */
 (function () {
-  var V = '5.24.0', DATE = '2026-12-15', NOTE = 'Group classes: on the phone (Today → Class with other students) tick everyone in the class, type the price each (e.g. 2000) and tap Start. Each student gets the class on their own bill and pays on their own. Admin → Private timetable → Add a past class can add a group class too.';
+  var V = '5.25.0', DATE = '2026-12-15', NOTE = 'Live class monthly fees in one place: Admin → Private timetable → Live class · monthly fees. Pick the class and month, see the class days (tap one for no class, add an extra day), mark who paid, send a WhatsApp reminder, and download each student\'s monthly bill with every class date. Students see this month\'s classes and fee on their Payments tab. Firestore rules changed: publish them.';
   window.EICT_VERSION = V;
   var me = document.currentScript && document.currentScript.src;
   var day = new Date(DATE + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
