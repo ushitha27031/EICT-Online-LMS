@@ -54,9 +54,13 @@ service cloud.firestore {
     // the track they picked and what they have watched — but NOT which seasons
     // are unlocked, NOT whether they have paid, and NOT their student number.
     match /students/{uid} {
-      // "rate" is a special price per private class that only you set
+      // "rate" is a special price per private class that only you set;
+      // "joined" (the day they joined the live class) and "fees" (your own
+      // amount for a month) are yours too
       allow create: if request.auth != null && request.auth.uid == uid
-                    && !('rate' in request.resource.data);
+                    && !('rate' in request.resource.data)
+                    && !('joined' in request.resource.data)
+                    && !('fees' in request.resource.data);
       allow read:   if owner() || (request.auth != null && request.auth.uid == uid);
       allow update: if owner() || (request.auth != null && request.auth.uid == uid
                        && request.resource.data.diff(resource.data).affectedKeys()
