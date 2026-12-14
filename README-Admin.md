@@ -131,9 +131,16 @@ Claude marks a student's answer sheet against your marking scheme. **You check e
    - Paste your **study plan Drive folder** (the one with "English Medium" and "Sinhala Medium").
    - Press Save.
 2. **The scheme.** Admin → **Study plan** → the week → **📝 Marking scheme**: a link, a file, or typed answers. The week's question paper link is sent to Claude too.
+   - If the paper has MCQs, set **Part A — number of MCQ questions** on the week. Students then type their MCQ answers when they send the paper.
+   - Set **Part A (MCQ) marks** in the scheme box, e.g. 40. Part B gets the rest of the 100.
+   - Put the MCQ answer key in the scheme too.
 3. **A student sends a paper.** Their page tells the Apps Script, and Claude marks it at once. No button is needed. A student can trigger this at most 3 times per paper, so nobody can spend your credits.
 4. **You check.** Open Weekly marks. Each paper shows ✓ / ✗ for every question, the correct answer and why marks were lost. The mark and the note are filled in.
-   - **👁 See the marked paper** / **⬇ Download it** show the student's own pages with ✓ / ✗ and marks in the margin, then a marking report (correct answers and reasons; Sinhala prints correctly).
+   - **👁 See the marked paper** / **⬇ Download it** show the student's own pages marked like a teacher's red pen:
+     - a ✓ on each correct point, and a ✗ with the right answer beside each mistake
+     - circled marks for each sub-question, and explanation boxes with "Question N total"
+     - a MARKS band at the top (Part A / Part B / TOTAL), and a mark summary with the MCQ answers ticked
+     - Sinhala prints correctly
    - To change something, download it, fix it, then **📎 Upload my corrected PDF**.
 5. **✅ Approve & send.** The marked PDF (or your corrected one) is saved in **English/Sinhala Medium → Week NN → Answer sheets**, and the student gets the mark and the paper. Nothing reaches them before this. After this they also see the week's marking scheme.
 

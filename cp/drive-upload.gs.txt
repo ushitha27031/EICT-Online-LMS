@@ -230,7 +230,7 @@ function sync(q) {
   var n = 0;
   Object.keys(q.schemes || {}).forEach(function (k) {
     if (!/^journey(Sin)?_\d{1,2}$/.test(k)) return; var v = q.schemes[k] || {};
-    p.setProperty('sch_' + k, JSON.stringify({ text: String(v.text || '').slice(0, 7000), url: String(v.url || ''), paper: String(v.paper || ''), title: String(v.title || '').slice(0, 120) })); n++;
+    p.setProperty('sch_' + k, JSON.stringify({ text: String(v.text || '').slice(0, 7000), url: String(v.url || ''), paper: String(v.paper || ''), title: String(v.title || '').slice(0, 120), partA: Math.max(0, Math.min(100, +v.partA || 0)) })); n++;
   });
   return { ok: true, schemes: n };
 }
@@ -249,11 +249,13 @@ function autoMark(q) {
     if (cnt >= 3) return { ok: true, skipped: 'limit' };                          /* a student cannot spend your credits */
     p.setProperty('cnt_' + id, String(cnt + 1));
   } finally { lock.releaseLock(); }
+  var parts = +sc.partA > 0 ? [{ key: 'a', label: 'Part A (MCQ)', max: +sc.partA }, { key: 'b', label: 'Part B', max: 100 - sc.partA }] : [{ key: 'p', label: 'Paper', max: 100 }];
   var r = mark({ id: 'w_' + id, model: p.getProperty('MODEL'), note: p.getProperty('NOTE') || '',
     scheme: { text: sc.text, files: sc.url ? [sc.url] : [] }, paper: sc.paper,
-    papers: [{ label: 'answer sheet', url: s.link }], parts: [{ key: 'p', label: 'Paper', max: 100 }],
+    papers: [{ label: 'answer sheet', url: s.link }], mcq: s.mcq || null,
+    parts: parts,
     label: 'Week ' + (w + 1) + (sc.title ? ' — ' + sc.title : ''), student: (s.name || '') + ' (' + (s.code || '') + ')', lang: track === 'journeySin' ? 'si' : 'en' });
-  p.setProperty('job_' + id, JSON.stringify({ at: Date.now(), link: s.link, batch: r.batch || '', model: r.model || '', error: r.ok ? '' : r.error, label: r.label || '' }));
+  p.setProperty('job_' + id, JSON.stringify({ at: Date.now(), link: s.link, batch: r.batch || '', model: r.model || '', error: r.ok ? '' : r.error, label: r.label || '', parts: parts }));
   return { ok: true, started: !!r.ok };
 }
 function jobs() {
@@ -286,6 +288,8 @@ function mark(q) {
       try { var qp = blocksOf(q.paper, 'question paper'); content.push({ type: 'text', text: 'THE QUESTION PAPER:' }); qp.forEach(function (b) { content.push(b); }); }
       catch (e) { /* the question paper is a help, not a must */ }
     }
+    if (q.mcq && q.mcq.length) papers.push({ type: 'text', text: 'STUDENT\'S PART A (MCQ) ANSWERS, typed on the website (question number: option chosen; 0 = not answered):\n' +
+      q.mcq.map(function (v, i) { return (i + 1) + ': ' + (+v || 0); }).join(', ') });
     (q.papers || []).forEach(function (p) {
       var bl = blocksOf(p.url, p.label);
       papers.push({ type: 'text', text: 'STUDENT ANSWERS — ' + (p.label || 'answer sheet') + ':' });
@@ -299,7 +303,7 @@ function mark(q) {
   content.push({ type: 'text', text: task(q, parts) });
   papers.forEach(function (b) { content.push(b); });
   var body = { requests: [{ custom_id: String(q.id || 'paper').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64), params: {
-    model: model, max_tokens: 16000,
+    model: model, max_tokens: 24000,
     system: SYSTEM,
     messages: [{ role: 'user', content: content }],
     output_config: { effort: 'medium', format: { type: 'json_schema', schema: schema(parts) } }
@@ -356,7 +360,17 @@ function task(q, parts) {
     parts.map(function (p) { return p.key + ' (' + p.label + ') out of ' + p.max; }).join('; ') +
     '. If the scheme\'s own total for a part differs, scale it to that maximum and say so in "doubts". Round to whole marks (halves allowed).\n' +
     (q.note ? 'Teacher\'s instructions: ' + String(q.note).slice(0, 2000) + '\n' : '') +
-    '"feedback": 2–4 short, kind, specific sentences to the student about what to improve — in ' + (q.lang === 'si' ? 'Sinhala' : 'English') + '.\n' +
+    'MARK IT LIKE A TEACHER WITH A RED PEN, on the student\'s own pages. In "marks" list everything to draw (x and y are fractions of that page from its top-left corner, 0–1; page counts the student\'s pages from 1):\n' +
+    '- "tick": a tick at the end of each correct point, line, list item or table row — several per question is normal, the way a teacher ticks each valid point.\n' +
+    '- "cross": a cross on each wrong item; text = the correct answer to write beside it in a few words (e.g. "SaaS"), or empty.\n' +
+    '- "score": the marks for each sub-question, to be circled, e.g. "2/2", "3/4", "5½/6"; put it in the right-hand margin beside the first line of that sub-question.\n' +
+    '- "note": a short explanation box wherever marks were lost or something should be added (what is wrong, the right answer, why), and after the LAST sub-question of each question one line "Question N total = x / y". ' +
+    'x,y = the top-left corner of an EMPTY area (blank lines, no writing) near that question; w = its width (0–1); keep each note under 300 characters.\n' +
+    'Never put a tick, cross, score or note on top of the student\'s writing; use the margins and empty lines.\n' +
+    '"summary": the final MARK SUMMARY for the end of the paper: text = each question\'s total, each part\'s total, the TOTAL out of 100, and one line of focus areas; ' +
+    'page, x, y, w = an empty area on the last page big enough for about 8 lines (page 0 if there is no room).\n' +
+    (q.mcq && q.mcq.length ? 'Part A is the MCQ answers typed on the website: mark each against the scheme as its own question ("1", "2", …, part ' + parts[0].key + ') with page 0 (they are not on the pages).\n' : '') +
+    '"feedback": 2–4 short, kind, specific sentences to the student about what to improve — in ' + (q.lang === 'si' ? 'Sinhala' : 'English') + '. Notes and the summary in the same language.\n' +
     '"doubts": anything the teacher should check (unclear handwriting, missing pages, an answer the scheme does not cover); empty if none.\n' +
     '"readable": false only if the file is not this student\'s answer sheet, or is blank, or cannot be read at all — then say why in "problem".';
 }
@@ -372,8 +386,13 @@ function schema(parts) {
         required: ['part', 'q', 'got', 'max', 'verdict', 'answer', 'why', 'page', 'y'] } },
       parts: { type: 'array', items: { type: 'object', additionalProperties: false,
         properties: { key: { type: 'string', enum: keys }, got: { type: 'number' }, max: { type: 'number' } }, required: ['key', 'got', 'max'] } },
+      marks: { type: 'array', items: { type: 'object', additionalProperties: false,
+        properties: { page: { type: 'integer' }, kind: { type: 'string', enum: ['tick', 'cross', 'score', 'note'] }, x: { type: 'number' }, y: { type: 'number' }, w: { type: 'number' }, text: { type: 'string' } },
+        required: ['page', 'kind', 'x', 'y', 'w', 'text'] } },
+      summary: { type: 'object', additionalProperties: false,
+        properties: { page: { type: 'integer' }, x: { type: 'number' }, y: { type: 'number' }, w: { type: 'number' }, text: { type: 'string' } }, required: ['page', 'x', 'y', 'w', 'text'] },
       feedback: { type: 'string' }, doubts: { type: 'string' } },
-    required: ['readable', 'problem', 'name_on_paper', 'questions', 'parts', 'feedback', 'doubts'] };
+    required: ['readable', 'problem', 'name_on_paper', 'questions', 'parts', 'marks', 'summary', 'feedback', 'doubts'] };
 }
 
 /* ---------- helpers ---------- */
@@ -411,7 +430,8 @@ function read(path, token) {
   if (r.getResponseCode() !== 200) return null;
   var f = JSON.parse(r.getContentText()).fields || {}, o = {};
   for (var k in f) { var v = f[k]; o[k] = 'stringValue' in v ? v.stringValue : 'timestampValue' in v ? v.timestampValue
-    : 'integerValue' in v ? +v.integerValue : 'doubleValue' in v ? v.doubleValue : 'booleanValue' in v ? v.booleanValue : null; }
+    : 'integerValue' in v ? +v.integerValue : 'doubleValue' in v ? v.doubleValue : 'booleanValue' in v ? v.booleanValue
+    : 'arrayValue' in v ? (v.arrayValue.values || []).map(function (x) { return 'integerValue' in x ? +x.integerValue : 'doubleValue' in x ? x.doubleValue : x.stringValue || null; }) : null; }
   return o;
 }
 function allowed(path, token) {

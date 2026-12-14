@@ -16,6 +16,23 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
 
 ---
 
+**5.20.0** (14 Dec 2026) — **Marked like a teacher**:
+- **On the student's own pages:**
+  - a red ✓ at each correct point, line or table row
+  - a ✗ on each mistake, with the right answer written beside it
+  - circled marks for every sub-question ("2/2", "5½/6")
+  - red explanation boxes in empty space where marks were lost, with "Question N total"
+  - a **MARKS** band across the top (Part A / Part B / TOTAL)
+  - a **mark summary** at the end, with the MCQ answers ticked
+
+  The extra report pages are gone. Sinhala prints correctly.
+- **Part A MCQ answers:** a week can have **Part A — number of MCQ questions** (Study plan). Students type their MCQ
+  answers (1–5) when they send the paper, and Claude marks them with the rest. Before, only Part B was marked, so
+  a 54/60 paper showed as 55/100.
+- **Part A marks** in the week's marking scheme (e.g. 40). Part B gets the rest of the 100, and the mark box is the total.
+- **Apps Script changed** (paste the new code and deploy a new version). No rules change.
+- Also: "Something went wrong (signin)" now explains that the Apps Script is still the old version.
+
 **5.19.1** (14 Dec 2026) — AI marking: "Something went wrong (signin)" now explains that the Apps Script at the
 Drive-upload URL is still the old code, and how to deploy the new version (and check the URL shows `"v":2`).
 

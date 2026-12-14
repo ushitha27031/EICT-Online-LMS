@@ -93,7 +93,7 @@
     const set = await settings(), sc = job.scheme !== undefined ? job.scheme : await scheme(job.schemeKey);
     if (!sc || !(sc.text || (sc.files || []).length)) return save(id, { status: 'error', error: 'noscheme' });
     await save(id, { status: 'sending', error: '', result: null, at: X.serverTimestamp() });
-    const r = await call({ action: 'mark', id, model: job.model || set.model, scheme: { text: sc.text || '', files: (sc.files || []).map(f => f.url) }, paper: job.paper || '',
+    const r = await call({ action: 'mark', id, model: job.model || set.model, scheme: { text: sc.text || '', files: (sc.files || []).map(f => f.url) }, paper: job.paper || '', mcq: job.mcq || null,
       note: [set.note, sc.note].filter(Boolean).join('\n'), papers: job.papers, parts: job.parts, label: job.label, student: job.student, lang: job.lang });
     if (!r.ok) return save(id, { status: 'error', error: r.error || 'ai', detail: r.detail || '', label: r.label || '', link: r.url || '' });
     return save(id, { status: 'working', batch: r.batch, model: r.model, parts: job.parts, sentAt: Date.now() });
@@ -216,7 +216,76 @@
     if (r.feedback) { y += 20; text('Note', 'bold 32px ' + F, '#111827', M, 44, W - 2 * M); text(r.feedback, '28px ' + F, '#374151', M, 39, W - 2 * M); }
     return pages;
   }
+  /* ---------- teacher-style marking: red ticks, crosses with the right answer, circled scores, notes ---------- */
+  const RED = '#d91c1c', FONT = "'Noto Sans Sinhala','Iskoola Pota','Nirmala UI','Helvetica Neue',Arial,sans-serif", PX = 3;   /* canvas pixels per PDF point */
+  /* any text as a picture, so Sinhala prints right: {png, w, h} in points */
+  function txtPic(text, o) {
+    o = o || {}; const size = (o.size || 7.5) * PX, pad = (o.pad == null ? 4 : o.pad) * PX, maxW = (o.width || 200) * PX, lh = size * 1.28;
+    const cv = document.createElement('canvas'), g = cv.getContext('2d'), font = (o.bold ? 'bold ' : '') + size + 'px ' + FONT;
+    g.font = font; const lines = [];
+    String(text || '').split('\n').forEach(par => { let ln = ''; String(par).split(/ +/).forEach(w => { const t = ln ? ln + ' ' + w : w; if (g.measureText(t).width > maxW - 2 * pad && ln) { lines.push(ln); ln = w; } else ln = t; }); lines.push(ln); });
+    const tw = o.fit ? Math.min(maxW, Math.max(...lines.map(l => g.measureText(l).width)) + 2 * pad) : maxW;
+    cv.width = Math.ceil(tw + (o.ellipse ? size : 0)); cv.height = Math.ceil(lines.length * lh + 2 * pad + (o.ellipse ? size * .5 : 0));
+    g.font = font; g.textBaseline = 'top';
+    if (o.bg) { g.fillStyle = o.bg; g.fillRect(0, 0, cv.width, cv.height); }
+    if (o.border) { g.strokeStyle = o.border; g.lineWidth = 1.2 * PX / 2; g.strokeRect(1, 1, cv.width - 2, cv.height - 2); }
+    if (o.ellipse) { g.strokeStyle = o.color || RED; g.lineWidth = 1.3 * PX / 1.5; g.beginPath(); g.ellipse(cv.width / 2, cv.height / 2, cv.width / 2 - 2, cv.height / 2 - 2, 0, 0, Math.PI * 2); g.stroke(); }
+    g.fillStyle = o.color || RED;
+    lines.forEach((l, i) => { const lw = g.measureText(l).width, x = o.ellipse || o.center ? (cv.width - lw) / 2 : pad; g.fillText(l, x, pad + (o.ellipse ? size * .25 : 0) + i * lh); });
+    return { png: B64(cv.toDataURL('image/png').split(',')[1]), w: cv.width / PX, h: cv.height / PX };
+  }
+  async function putPic(out, pg, pic, x, yTop) { const img = await out.embedPng(pic.png); pg.drawImage(img, { x, y: yTop - pic.h, width: pic.w, height: pic.h }); return pic; }
+  function tick(pg, x, y, s, c) { pg.drawLine({ start: { x: x - s * .45, y: y + s * .05 }, end: { x: x - s * .1, y: y - s * .4 }, thickness: s * .14, color: c, lineCap: 1 });
+    pg.drawLine({ start: { x: x - s * .1, y: y - s * .4 }, end: { x: x + s * .55, y: y + s * .55 }, thickness: s * .14, color: c, lineCap: 1 }); }
+  function cross(pg, x, y, s, c) { pg.drawLine({ start: { x: x - s * .4, y: y + s * .4 }, end: { x: x + s * .4, y: y - s * .4 }, thickness: s * .13, color: c, lineCap: 1 });
+    pg.drawLine({ start: { x: x - s * .4, y: y - s * .4 }, end: { x: x + s * .4, y: y + s * .4 }, thickness: s * .13, color: c, lineCap: 1 }); }
+  const frac = v => Math.max(0, Math.min(1, +v || 0));
+  async function teacherMarks(P, out, areas, rec, meta) {
+    const { rgb } = P, red = rgb(.85, .11, .11), r = rec.result || {}, n = out.getPageCount(), t = totals(rec), parts = rec.parts || [];
+    const at = (pi, fx, fy) => { const a = areas[pi]; return { x: a.x + frac(fx) * a.w, y: a.y + a.h * (1 - frac(fy)), a }; };
+    for (const m of r.marks || []) {
+      if (!(m.page >= 1 && m.page <= n)) continue;
+      const pi = m.page - 1, pg = out.getPage(pi), p = at(pi, m.x, m.y), s = p.a.w * .03;
+      if (m.kind === 'tick') tick(pg, p.x, p.y, s, red);
+      else if (m.kind === 'cross') { cross(pg, p.x, p.y, s, red); if (m.text) await putPic(out, pg, txtPic(m.text, { size: 8.5, bold: true, fit: true, width: 150, pad: 1 }), p.x + s * .7, p.y + s * .45); }
+      else if (m.kind === 'score') { const pic = txtPic(m.text, { size: 10.5, bold: true, fit: true, ellipse: true, width: 80, pad: 2 }); await putPic(out, pg, pic, Math.min(p.x, p.a.x + p.a.w - pic.w - 2), p.y + pic.h / 2); }
+      else if (m.kind === 'note') { const w = Math.max(.25, Math.min(.95, +m.w || .8)) * p.a.w, x = Math.min(p.x, p.a.x + p.a.w - w - 2);
+        await putPic(out, pg, txtPic(m.text, { size: 7.2, width: w, bg: 'rgba(255,255,255,.86)', border: RED, pad: 3 }), x, p.y); }
+    }
+    /* the band across the top of page 1 */
+    const fin = meta.final != null ? meta.final : parts.reduce((a, p) => a + (+t[p.key] || 0), 0);
+    const head = parts.length > 1 ? 'MARKS -  ' + parts.map(p => p.label + ': ' + (t[p.key] != null ? t[p.key] : '-') + ' / ' + p.max).join('  |  ') + '  |  TOTAL: ' + fin + ' / ' + (meta.max || 100)
+      : 'MARK: ' + fin + ' / ' + (meta.max || 100);
+    { const a = areas[0], pg = out.getPage(0); await putPic(out, pg, txtPic(head, { size: 8.5, bold: true, width: a.w * .9, bg: 'rgba(255,255,255,.92)', border: RED, pad: 3 }), a.x + a.w * .05, a.y + a.h - 4); }
+    /* the mark summary, with the MCQ answers ticked */
+    const mq = (r.questions || []).filter(q => !(q.page >= 1) && /^\d+$/.test(String(q.q).trim())).sort((a, b) => +a.q - +b.q);
+    let sum = (r.summary && r.summary.text) || '';
+    if (mq.length) sum += '\n\nPART A - MCQ (answered on the website)\n' + mq.map((q, i) => 'Q' + q.q + ':\u00a0(' + ((meta.mcq || [])[+q.q - 1] || '-') + ')\u00a0' + (q.verdict === 'right' ? '✓' : '✗') + ((i + 1) % 5 ? '\u2003\u2003' : '\n')).join('');
+    if (sum.trim()) {
+      const sp = r.summary || {}, onPage = sp.page >= 1 && sp.page <= n;
+      if (onPage) { const p = at(sp.page - 1, sp.x, sp.y), w = Math.max(.4, Math.min(.95, +sp.w || .85)) * p.a.w;
+        await putPic(out, out.getPage(sp.page - 1), txtPic(sum, { size: 7.8, bold: true, width: w, bg: 'rgba(255,255,255,.9)', border: RED, pad: 4 }), Math.min(p.x, p.a.x + p.a.w - w - 2), p.y); }
+      else { const pg = out.addPage([595.28, 841.89]); await putPic(out, pg, txtPic(sum, { size: 11, bold: true, width: 515, border: RED, pad: 8 }), 40, 800); }
+    }
+  }
   async function buildMarked(rec, files, meta) {
+    meta = meta || {};
+    if (((rec.result || {}).marks || []).length) {          /* teacher-style: everything on the student's own pages */
+      const P = await pdfLib(), out = await P.PDFDocument.create(), areas = [];
+      for (const f of files) {
+        if (f.mime === 'application/pdf') { const d = await P.PDFDocument.load(B64(f.data), { ignoreEncryption: true });
+          for (const pg of await out.copyPages(d, d.getPageIndices())) { out.addPage(pg); const sz = pg.getSize(); areas.push({ x: 0, y: 0, w: sz.width, h: sz.height }); } }
+        else { const im = await imgBytes(f.mime, f.data), img = im.png ? await out.embedPng(im.bytes) : await out.embedJpg(im.bytes);
+          const pg = out.addPage([595.28, 841.89]), k = Math.min(595.28 / img.width, 841.89 / img.height), w = img.width * k, h = img.height * k, x = (595.28 - w) / 2, y = (841.89 - h) / 2;
+          pg.drawImage(img, { x, y, width: w, height: h }); areas.push({ x, y, w, h }); }
+      }
+      await teacherMarks(P, out, areas, rec, meta);
+      return new Blob([await out.save()], { type: 'application/pdf' });
+    }
+    return buildPlain(rec, files, meta);
+  }
+  /* papers marked before v5.20 (no "marks" list): margin boxes + a report page */
+  async function buildPlain(rec, files, meta) {
     const P = await pdfLib(), { PDFDocument, rgb, StandardFonts } = P;
     const out = await PDFDocument.create(), font = await out.embedFont(StandardFonts.HelveticaBold);
     for (const f of files) {

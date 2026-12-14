@@ -9,7 +9,7 @@
    Claude bumps V, DATE and NOTE with every update.
    ============================================================ */
 (function () {
-  var V = '5.19.1', DATE = '2026-12-14', NOTE = 'AI marking: when the Apps Script is still the old version, the message now says so plainly and tells sir how to deploy the new version (instead of "Something went wrong (signin)").';
+  var V = '5.20.0', DATE = '2026-12-14', NOTE = 'AI marking now marks the paper like a teacher: red ticks on every correct point, crosses with the right answer beside them, circled marks for each part, explanation boxes, a MARKS band (Part A / Part B / TOTAL) and a mark summary. Students type their Part A MCQ answers when they send the paper, so the total is right.';
   window.EICT_VERSION = V;
   var me = document.currentScript && document.currentScript.src;
   var day = new Date(DATE + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
