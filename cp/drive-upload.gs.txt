@@ -101,7 +101,7 @@ function save(folder, name, q) {
 function teacher(q) {
   if (!claim(q.token, 'user_id') || !allowed('site/notify', q.token)) return { ok: false, error: 'owner' };
   var a = q.action;
-  if (a === 'ping') return { ok: true, ai: !!key(), models: AI_MODELS };
+  if (a === 'ping') return ping();
   if (a === 'upload') {
     var top, folder, name;
     if (q.kind === 'scheme') {
@@ -128,6 +128,17 @@ function teacher(q) {
 }
 
 function key() { return PropertiesService.getScriptProperties().getProperty('ANTHROPIC_API_KEY') || ''; }
+
+/* is the key there, and does Claude accept it? Listing the models is free — no credits used. */
+function ping() {
+  var k = key();
+  if (!k) return { ok: true, ai: false };
+  var r = UrlFetchApp.fetch('https://api.anthropic.com/v1/models?limit=1', { muteHttpExceptions: true,
+    headers: { 'x-api-key': k, 'anthropic-version': '2026-10-21' } });
+  var c = r.getResponseCode();
+  return { ok: true, ai: true, keyOk: c === 200 ? true : c === 401 || c === 403 ? false : null, code: c, models: AI_MODELS };
+}
+function noCredit(text) { return /credit balance/i.test(String(text || '')); }
 
 /* ---------- Drive link → what Claude can read ---------- */
 function driveId(url) {
@@ -210,7 +221,7 @@ function mark(q) {
   var r = UrlFetchApp.fetch(API, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { 'x-api-key': k, 'anthropic-version': '2026-10-21' }, payload: JSON.stringify(body) });
   var code = r.getResponseCode(), text = r.getContentText();
-  if (code !== 200) return { ok: false, error: code === 401 ? 'badkey' : code === 429 || code === 529 ? 'busy' : 'ai', detail: code + ' ' + text.slice(0, 300) };
+  if (code !== 200) return { ok: false, error: code === 401 ? 'badkey' : noCredit(text) ? 'nocredit' : code === 429 || code === 529 ? 'busy' : 'ai', detail: code + ' ' + text.slice(0, 300) };
   var j = JSON.parse(text);
   return { ok: true, batch: j.id, model: model };
 }
@@ -229,7 +240,7 @@ function result(q) {
   var lines = UrlFetchApp.fetch(b.results_url, { headers: h, muteHttpExceptions: true }).getContentText().split('\n').filter(String);
   if (!lines.length) return { ok: false, error: 'ai', detail: 'empty results' };
   var x = JSON.parse(lines[0]).result || {};
-  if (x.type !== 'succeeded') return { ok: false, error: x.type === 'expired' ? 'expired' : 'ai', detail: JSON.stringify(x.error || x.type).slice(0, 300) };
+  if (x.type !== 'succeeded') return { ok: false, error: x.type === 'expired' ? 'expired' : noCredit(JSON.stringify(x.error)) ? 'nocredit' : 'ai', detail: JSON.stringify(x.error || x.type).slice(0, 300) };
   var m = x.message || {};
   if (m.stop_reason === 'refusal') return { ok: false, error: 'refusal' };
   if (m.stop_reason === 'max_tokens') return { ok: false, error: 'long' };

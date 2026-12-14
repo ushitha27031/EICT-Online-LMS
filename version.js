@@ -9,7 +9,7 @@
    Claude bumps V, DATE and NOTE with every update.
    ============================================================ */
 (function () {
-  var V = '5.17.0', DATE = '2026-12-14', NOTE = 'Notifications: sir can now choose students one by one (search by name or number), as well as whole groups. A chosen student gets it on their own phone topic and in 🔔 Alerts on the site — the list shows who has the phone app turned on.';
+  var V = '5.18.0', DATE = '2026-12-14', NOTE = 'Marking schemes now live on each week of the Study plan. A student sees the marking scheme on their study plan only after they sent that paper and sir sent their mark. AI marking uses the same scheme, so there is nothing extra to upload. Test the connection now checks the Claude key for free, and a missing credit is explained.';
   window.EICT_VERSION = V;
   var me = document.currentScript && document.currentScript.src;
   var day = new Date(DATE + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });

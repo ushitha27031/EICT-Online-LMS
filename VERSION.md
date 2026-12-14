@@ -16,6 +16,19 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
 
 ---
 
+**5.18.0** (14 Dec 2026) — **Marking scheme on the study plan**:
+- Admin → **Study plan** → each week now has **📝 Marking scheme**: a Drive link, an uploaded file, typed answers,
+  or any of these. It is saved separately from the public study plan.
+- **Students see it only when earned:** on their study plan, under their mark, but only after they sent that week's
+  paper **and** sir sent their mark. The Firestore rules check this. Students who have not sent the paper, are still
+  waiting for a mark, or are in the other batch cannot open it.
+- The scheme moves with its lesson when weeks are moved up or down, or when a week is removed.
+- **AI marking** reads the same scheme. The separate "Marking schemes" panel in Weekly marks is gone, and
+  ⚙ AI settings has only the model, common instructions and Test the connection.
+- **Test the connection** now asks Claude whether the key is accepted. It is free and uses no credits. When there
+  are no credits, marking says so plainly.
+- **Firestore rules changed** (`schemes`). **Apps Script changed** (key check, no-credit message).
+
 **5.17.0** (14 Dec 2026) — **Notifications to students one by one**:
 - Admin → Notifications → Send an announcement now has **…and/or choose students one by one**: every
   student, listed by batch, with a search by name or student number. Tick as many as you like, with or without groups.

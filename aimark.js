@@ -24,7 +24,8 @@
     nokey: 'The Claude key is not in the Apps Script yet. Add ANTHROPIC_API_KEY in its Script Properties (see the setup steps).',
     badkey: 'Claude did not accept the key. Make a new key at console.anthropic.com and put it in the Apps Script\'s Script Properties.',
     busy: 'Claude is busy. Try again in a minute.',
-    noscheme: 'Add the marking scheme for this paper first (🤖 Marking scheme).',
+    noscheme: 'Add the marking scheme for this paper first (weekly papers: Study plan → the week → 📝 Marking scheme; checkpoints: 🤖 Marking scheme).',
+    nocredit: 'Your Claude account has no credits left, so Claude did not mark it. Add credits at console.anthropic.com → Billing, or mark this paper yourself.',
     nopaper: 'There is no answer sheet to mark.',
     access: 'Claude could not open this paper — the student\'s link is not shared with you, or it was deleted. Upload the paper yourself (📎 Upload paper).',
     link: 'This is not a link Claude can open. Upload the paper yourself (📎 Upload paper).',
@@ -88,7 +89,7 @@
 
   /* ---------- one paper: start, then poll ---------- */
   async function start(id, job) {
-    const set = await settings(), sc = await scheme(job.schemeKey);
+    const set = await settings(), sc = job.scheme !== undefined ? job.scheme : await scheme(job.schemeKey);
     if (!sc || !(sc.text || (sc.files || []).length)) return save(id, { status: 'error', error: 'noscheme' });
     await save(id, { status: 'sending', error: '', result: null, at: X.serverTimestamp() });
     const r = await call({ action: 'mark', id, model: job.model || set.model, scheme: { text: sc.text || '', files: (sc.files || []).map(f => f.url) },
@@ -156,5 +157,14 @@
       <div class="dim" style="margin-top:6px">${esc(rec.model || '')}${rec.cost ? ' · ≈ $' + rec.cost.toFixed(2) : ''} · marked ${ago(rec.doneAt)}</div></div>`;
   }
 
-  window.EICT_AIM = { init, url, call, upload, scheme, saveScheme, settings, start, poll, get, save, totals, panel, why, monthCost, MODELS, css, esc };
+  /* "Test the connection": the Apps Script, the key, and whether Claude accepts the key (that check is free) */
+  function pingText(j) {
+    if (!j || !j.ok) return why((j && j.error) || 'net');
+    if (!j.ai) return 'Connected, but the Claude key is missing in the Apps Script (Script Properties → ANTHROPIC_API_KEY).';
+    if (j.keyOk === false) return ERR.badkey;
+    if (j.keyOk === true) return '✓ Connected, and Claude accepted the key. (Credits are not checked here: with none left, marking says so.)';
+    return '✓ Connected. Claude key found. (Deploy the newest Apps Script to also check the key.)';
+  }
+
+  window.EICT_AIM = { pingText, init, url, call, upload, scheme, saveScheme, settings, start, poll, get, save, totals, panel, why, monthCost, MODELS, css, esc };
 })();
