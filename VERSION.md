@@ -16,6 +16,15 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
 
 ---
 
+**5.22.0** (15 Dec 2026) — **A special price for a one-to-one student**:
+- Admin → **Students** → a student's card → **✏️ Price**: type the price per class for that student, online or home
+  visit. Leave it empty to go back to the normal price for their mode.
+- The card shows "· special price" and the normal price struck through.
+- New classes use the student's price. Sir is asked whether unpaid classes already held should change to it.
+  Paid classes never change.
+- The student's own payments page uses their price.
+- **Firestore rules changed:** a student cannot set or change their own price, not even at sign-up.
+
 **5.21.0** (14 Dec 2026) — **Ticks and crosses in the right place**:
 - **Why marks landed in the wrong place:** Claude got the paper as a PDF and had to guess where each line was.
   Page numbers could be counted together with the question paper, and phone scans that are turned or cropped
