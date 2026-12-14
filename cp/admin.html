@@ -699,7 +699,7 @@ $('#view').addEventListener('click',e=>{
     aiAll:()=>act(b,async()=>{const l=aiTodo(rowsFor());if(!l.length||!confirm('Send '+l.length+' student'+(l.length>1?'s\'':'\'s')+' answer sheets to Claude for marking?\nYou check every mark before it is sent.'))return false;
       for(const x of l) await aiMark(x.uid,true);drawAnswers();},'🤖 Sent to Claude. The marks appear on each card in a few minutes.'),
     aiSchSave:()=>act(b,async()=>{await aiSchSave();},'💾 Saved.'),
-    aiPing:()=>act(b,async()=>{const j=await EICT_AIM.call({action:'ping'});if(!j.ok) stop(EICT_AIM.why(j.error));if(!j.ai) stop('Connected, but the Claude key is missing in the Apps Script.');},'✓ Connected. Claude key found.'),
+    aiPing:()=>act(b,async()=>{const j=await EICT_AIM.call({action:'ping'}),t=EICT_AIM.pingText(j);$('#aiSchMsg').textContent=t;if(!/^✓/.test(t)) stop(t);}),
     aiRmf:()=>{const bx=$('#aiSchBox');bx._files.splice(+b.dataset.i,1);aiSchFiles();},
     paperAdd:()=>{PICK=PICK?null:{q:'',sel:new Set()};drawAnswers();if(PICK) $('#pkQ').focus();},
     paperCancel:()=>{PICK=null;drawAnswers();},

@@ -317,6 +317,16 @@ service cloud.firestore {
       allow write: if owner();
     }
 
+    // A weekly paper's marking scheme (schemes/{track}_{week}, e.g. journey_3).
+    // Hidden until it is earned: a student may read it only once they sent
+    // that week's paper AND you sent their mark (their sheet is "marked").
+    match /schemes/{id} {
+      allow read, write: if owner();
+      allow get: if request.auth != null && resource.data.week is int
+                 && get(/databases/$(database)/documents/submissions/$(request.auth.uid + '__JW' + string(resource.data.week))).data.get('marked', false) == true
+                 && get(/databases/$(database)/documents/submissions/$(request.auth.uid + '__JW' + string(resource.data.week))).data.get('track', '') == resource.data.track;
+    }
+
     // AI marking: your marking schemes and Claude's suggested marks.
     // Yours only — a student sees a mark only after you press Send.
     match /aiScheme/{id} {

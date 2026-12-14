@@ -1969,10 +1969,26 @@ function openWeek(i){
         (m.note?'<div style="color:#93A0C8;font-size:13.5px;margin-top:7px">'+esc(m.note)+'</div>':'')+
         (m.sheet?'<a class="btn b1" style="margin-top:12px" href="'+esc(m.sheet)+'" target="_blank" rel="noopener">'+
           'See my marked paper</a>':'')+
+        '<div id="schBox"></div>'+
         '</div>':'')+
       '</div></div>':'');
   $('#ov').classList.add('on'); document.body.style.overflow='hidden';
   PUW=i; PZ=null; PUFB=null; PUSTART=-1; drawPU();
+  if(m) showScheme(i);
+}
+/* the marking scheme: sir's rules let a student read it only after they sent
+   this paper and sir sent their mark */
+async function showScheme(i){
+  if(!FB) return;
+  const track=document.querySelector('meta[data-sin]')?'journeySin':'journey';
+  try{ const d=await FB.getDoc(FB.doc(FB.db,'schemes',track+'_'+i)); if(!d.exists()) return; const v=d.data(), box=$('#schBox');
+    if(!box||PUW!==i) return;
+    box.innerHTML='<div style="margin-top:14px;padding:12px 14px;border-radius:12px;background:rgba(56,225,255,.08);border:1px solid rgba(56,225,255,.3)">'+
+      '<div style="font-family:var(--m);font-size:12.5px;color:#38E1FF;margin-bottom:6px">\uD83D\uDCDD MARKING SCHEME</div>'+
+      (v.url?'<a class="btn b2" href="'+esc(v.url)+'" target="_blank" rel="noopener">Open the marking scheme</a>':'')+
+      (v.text?'<div style="white-space:pre-wrap;font-size:13.5px;margin-top:'+(v.url?'10':'0')+'px;color:#C9D3EA">'+esc(v.text)+'</div>':'')+
+      '<div style="font-family:var(--m);font-size:11.5px;color:#93A0C8;margin-top:8px">Check your answers against it. See sir if anything is unclear.</div></div>';
+  }catch(e){}       /* not marked yet, or no scheme: nothing to show */
 }
 
 /* ---------- weekly Power-Up (powerup.js picks the questions and counts the coins) ---------- */
