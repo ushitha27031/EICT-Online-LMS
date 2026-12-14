@@ -16,6 +16,13 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
 
 ---
 
+**5.20.1** (14 Dec 2026) — **MCQs are marked from the paper**:
+- Removed: students typing their MCQ answers on the site, and "Part A — number of MCQ questions" in the Study plan.
+  The MCQs are on the paper students send.
+- Still there: **Part A (MCQ) marks** in the marking scheme (e.g. 40, Part B gets the rest). Claude marks each MCQ on
+  the paper (✓ / ✗) and lists them in the mark summary ("Q1: (2) ✓").
+- **Apps Script changed slightly** (for the MCQ list): paste the new code and deploy a new version.
+
 **5.20.0** (14 Dec 2026) — **Marked like a teacher**:
 - **On the student's own pages:**
   - a red ✓ at each correct point, line or table row
