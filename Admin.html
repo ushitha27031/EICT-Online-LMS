@@ -1357,6 +1357,10 @@ function drawStudents(){
           font-family:var(--m);font-size:12.5px;
           background:${m==='online'?'var(--hair)':'color-mix(in srgb,var(--gold) 18%,transparent)'};
           color:${m==='online'?'var(--dim)':'var(--gold)'}">${lab} · Rs. ${rate.toLocaleString()} a class${own?` <b style="color:var(--live)">· special price</b> <s style="opacity:.6">Rs. ${normalRate(st).toLocaleString()}</s>`:''}</div>
+          <select data-mode-set="${esc(st.id)}" aria-label="Online or home visit" style="padding:6px 10px;border-radius:8px;font-size:12.5px;margin:0 0 12px 8px;background:var(--sunk);border:1px solid var(--wire);color:var(--paper)">
+            <option value="">🔁 Online / physical…</option>
+            ${[['online','Online on Zoom'],['colombo','Home visit · Colombo'],['gampaha','Home visit · Gampaha']].map(([v,l])=>`<option value="${v}" ${m===v?'disabled':''}>${l}${m===v?' (now)':''}</option>`).join('')}
+          </select>
           <button type="button" data-rate="${esc(st.id)}" style="padding:6px 11px;border-radius:8px;font-size:12.5px;margin:0 0 12px 8px;background:var(--sunk);border:1px solid var(--wire);color:var(--paper);cursor:pointer">✏️ Price</button>`;})()}
       ${st.track==='live'?(()=>{
         const paid=st.monthsPaid||[];
@@ -1648,6 +1652,27 @@ async function setRate(id){
     drawStudents(); try{ drawCharges(); }catch(e){}
     toast((st.name||'Student')+': Rs. '+rateOf(st).toLocaleString()+' a class'+(st.rate?' (special price)':''));
   }catch(e){ toast('Could not save: '+(e.code||e.message)); }
+}
+/* online or home visit (Colombo / Gampaha) — the normal price follows it */
+const MODE_LAB={online:'Online on Zoom',colombo:'Home visit · Colombo',gampaha:'Home visit · Gampaha'};
+async function setMode(id,m){
+  const st=STU.find(x=>x.id===id); if(!st||!MODE_LAB[m]) return drawStudents();
+  const was=st.mode||'online'; if(m===was) return drawStudents();
+  const fb=await window.FB_READY; if(!fb) return drawStudents();
+  const nb=normalRate(Object.assign({},st,{mode:m})), own=Number(st.rate)>0;
+  if(!confirm((st.name||'This student')+': '+MODE_LAB[was]+' → '+MODE_LAB[m]+'?\n\n'
+    +(own?'Their special price Rs. '+Number(st.rate).toLocaleString()+' stays. Change it with ✏️ Price if needed.'
+         :'New classes will cost Rs. '+nb.toLocaleString()+' (the normal price for '+MODE_LAB[m].toLowerCase()+').'))) return drawStudents();
+  try{
+    await fb.updateDoc(fb.doc(fb.db,'students',id),{mode:m});
+    st.mode=m;
+    /* classes already held but not paid yet can take the new price too */
+    const owe=sessionsOf(id).filter(x=>!x.paid&&!x.legacyOnly&&x.amount!==rateOf(st));
+    if(owe.length&&confirm(owe.length+' class'+(owe.length>1?'es':'')+' already held '+(owe.length>1?'are':'is')+' not paid yet (Rs. '+owe.map(x=>x.amount.toLocaleString()).join(', ')+').\n\nCharge '+(owe.length>1?'them':'it')+' Rs. '+rateOf(st).toLocaleString()+' too?')){
+      for(const x of owe){ await fb.updateDoc(fb.doc(fb.db,'bookings',x.bid),{['held.'+x.date+'.rate']:rateOf(st)}); const b=BK.find(y=>y.id===x.bid); if(b&&b.held&&b.held[x.date]) b.held[x.date].rate=rateOf(st); } }
+    drawStudents(); try{ drawCharges(); }catch(e){}
+    toast((st.name||'Student')+': '+MODE_LAB[m]+' · Rs. '+rateOf(st).toLocaleString()+' a class');
+  }catch(e){ drawStudents(); toast('Could not save: '+(e.code||e.message)); }
 }
 function sessionsOf(uid){
   const st=STU.find(x=>x.id===uid)||{}, out=[];
@@ -4013,6 +4038,8 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',async e=>{
   if(e.target.dataset.track!==undefined && e.target.tagName==='SELECT'){
     return moveTrack(e.target.dataset.track, e.target.value); }
+  if(e.target.dataset.modeSet!==undefined && e.target.tagName==='SELECT'){
+    return setMode(e.target.dataset.modeSet, e.target.value); }
   if(e.target.dataset.batchSet!==undefined && e.target.tagName==='SELECT'){
     return moveBatch(e.target.dataset.batchSet, e.target.value); }
   if(e.target.id==='stuBatch'){ STU_BATCH=e.target.value; drawStudents(); return; }

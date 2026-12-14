@@ -12,7 +12,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>EICT — teacher</title>
-<meta name="version" content="4.0.0">
+<meta name="version" content="5.23.0">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#0B1020">
 <link rel="manifest" href="manifest.webmanifest">
@@ -93,6 +93,32 @@ input:focus{outline:none;border-color:var(--gold)}
 .big{width:100%;padding:15px;border-radius:12px;background:var(--signal);color:#fff;font-weight:600;font-size:16px;margin-top:14px}
 .note{font-family:var(--m);font-size:12px;color:var(--dim);line-height:1.8}
 .hide{display:none!important}
+/* one tap: class held */
+.go{display:block;width:100%;margin-top:10px;padding:17px 12px;border-radius:14px;background:var(--live);color:#04160E;
+  font-family:var(--d);font-weight:700;font-size:18px;letter-spacing:.02em;grid-column:1/-1}
+.go:active{transform:scale(.98)}
+.go[disabled]{opacity:.55}
+.held{grid-column:1/-1;margin-top:8px;padding:12px 14px;border-radius:12px;background:rgba(63,217,154,.12);
+  border:1px solid rgba(63,217,154,.4);color:var(--live);font-weight:600;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.held.miss{background:rgba(255,194,75,.1);border-color:rgba(255,194,75,.35);color:var(--gold)}
+.held small{font-family:var(--m);font-weight:400;font-size:12px;color:var(--dim)}
+.held .undo{margin-left:auto;font-family:var(--m);font-size:12px;color:var(--dim);border:1px solid var(--wire-2);padding:7px 11px;border-radius:10px}
+.lnk{font-family:var(--m);font-size:12px;color:var(--dim);text-decoration:underline;margin-top:8px;grid-column:1/-1;justify-self:start;padding:4px 0}
+.now{border-radius:14px;padding:14px 16px;margin:4px 0 12px;background:var(--sunk);border:1px solid var(--wire)}
+.now b{font-family:var(--d);font-size:19px;display:block}
+.now span{font-family:var(--m);font-size:12.5px;color:var(--dim)}
+.now.run{border-color:rgba(63,217,154,.5);background:rgba(63,217,154,.08)}
+.now.run b{color:var(--live)}
+.now.late{border-color:rgba(255,74,94,.5);background:rgba(255,74,94,.08)}
+.now.late b{color:var(--signal)}
+.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
+.sum div{background:var(--sunk);border:1px solid var(--wire);border-radius:12px;padding:10px;text-align:center}
+.sum b{display:block;font-family:var(--d);font-size:20px}
+.sum s{text-decoration:none;font-family:var(--m);font-size:10.5px;color:var(--dim);letter-spacing:.06em}
+select{width:100%;padding:14px;border-radius:12px;background:var(--sunk);border:1px solid var(--wire);color:var(--paper);font-size:16px;margin-top:8px}
+.toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:50;
+  background:#0f2a1f;border:1px solid var(--live);color:var(--paper);padding:12px 16px;border-radius:12px;font-weight:600;
+  max-width:calc(100% - 32px);box-shadow:0 10px 30px rgba(0,0,0,.4)}
 .new{animation:flash 1.4s ease-out}
 @keyframes flash{0%{background:rgba(255,74,94,.28)}100%{background:transparent}}
 </style>
@@ -131,15 +157,15 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   </header>
 
   <div class="wrap">
-    <section id="vBook"></section>
-    <section id="vToday" class="hide"></section>
+    <section id="vToday"></section>
+    <section id="vBook" class="hide"></section>
     <section id="vAsk" class="hide"></section>
     <section id="vSet" class="hide"></section>
   </div>
 
   <nav class="tabs">
-    <button class="tab on" data-t="Book"><svg viewBox="0 0 24 24"><path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V10h14z"/></svg>Bookings<span class="n hide" id="nBook">0</span></button>
-    <button class="tab" data-t="Today"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 11H7v-2h4V6h2z"/></svg>Today</button>
+    <button class="tab on" data-t="Today"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 11H7v-2h4V6h2z"/></svg>Today</button>
+    <button class="tab" data-t="Book"><svg viewBox="0 0 24 24"><path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V10h14z"/></svg>Bookings<span class="n hide" id="nBook">0</span></button>
     <button class="tab" data-t="Ask"><svg viewBox="0 0 24 24"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z"/></svg>Requests<span class="n hide" id="nAsk">0</span></button>
     <button class="tab" data-t="Set"><svg viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm9 4a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L16 3H8l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L8 21h8l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>Alerts</button>
   </nav>
@@ -155,12 +181,12 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   if(!cfg||!cfg.projectId) return null;
   try{
     const {initializeApp}=await import('https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js');
-    const {getFirestore,doc,getDoc,setDoc,updateDoc,onSnapshot,collection,query,orderBy,limit}=
+    const {getFirestore,doc,getDoc,setDoc,updateDoc,addDoc,deleteDoc,onSnapshot,collection,query,orderBy,limit}=
       await import('https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js');
     const {getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut}=
       await import('https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js');
     const app=initializeApp(cfg);
-    return {db:getFirestore(app),auth:getAuth(app),doc,getDoc,setDoc,updateDoc,onSnapshot,
+    return {db:getFirestore(app),auth:getAuth(app),doc,getDoc,setDoc,updateDoc,addDoc,deleteDoc,onSnapshot,
             collection,query,orderBy,limit,signInWithEmailAndPassword,onAuthStateChanged,signOut};
   }catch(e){ console.warn('firebase',e.message); return null; }
 })().then(window.__fbDone);
@@ -170,7 +196,7 @@ const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelect
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const VERSION=document.querySelector('meta[name=version]').content;
 $('#ver').textContent='v'+VERSION;
-let FB=null, BK=[], REQ=[], COURSE={}, tab='Book', seen=new Set(), firstLoad=true;
+let FB=null, BK=[], REQ=[], STU=[], COURSE={}, tab='Today', ANY='', seen=new Set(), firstLoad=true;
 
 /* ---------- a short chime, made in the browser ---------- */
 function chime(){
@@ -234,6 +260,11 @@ function listen(){
     },e=>console.warn('requests',e.message));
   }catch(e){}
 
+  /* students: their mode (online / home visit) and any special price */
+  FB.onSnapshot(FB.collection(FB.db,'students'),snap=>{
+    STU=[]; snap.forEach(d=>STU.push({id:d.id,...d.data()})); paint();
+  },e=>console.warn('students',e.message));
+
   FB.getDoc(FB.doc(FB.db,'site','course')).then(d=>{
     if(d.exists()&&d.data().json){ try{ COURSE=JSON.parse(d.data().json); }catch(e){} } paint();
   }).catch(()=>{});
@@ -255,12 +286,7 @@ function paint(){
     <div class="card"><p class="k">Confirmed hours</p>
       ${okd().length? okd().map(b=>card(b,false)).join('') : '<div class="empty">No confirmed hours yet.</div>'}</div>`;
 
-  const today=DAY[new Date().getDay()];
-  const mine=okd().filter(b=>String(b.day).toLowerCase()===today.toLowerCase());
-  $('#vToday').innerHTML=`<div class="card"><p class="k">${today}</p>
-    <h2>${mine.length} class${mine.length===1?'':'es'} today</h2>
-    ${mine.length? mine.map(b=>card(b,false)).join('') : '<div class="empty">Nothing booked for today.</div>'}
-    ${COURSE.live&&COURSE.live.zoom?`<a class="btn ok" style="display:block;margin-top:12px" href="${esc(COURSE.live.zoom)}" target="_blank" rel="noopener">Open Zoom</a>`:''}</div>`;
+  paintToday();
 
   $('#vAsk').innerHTML=`<div class="card"><p class="k">Requests from the website</p>
     ${REQ.length? REQ.slice(0,25).map(r=>`<div class="row"><div class="when"><b>${esc(String(r.type||'').slice(0,4).toUpperCase()||'REQ')}</b><s>${esc(String(r.at||'').slice(5,10))}</s></div>
@@ -278,6 +304,10 @@ function paint(){
       <button class="big" id="askPerm">Turn banners on</button>
       <button class="big" style="background:var(--gold);color:#241700" id="testAlert">Test the chime and buzz</button>
     </div>
+    <div class="card"><p class="k">One class lasts</p>
+      <p class="note" style="margin:0">Used on Today for "ends about …" and how long you have until the next class.</p>
+      <select id="clsLen">${[45,60,90,120,150,180].map(m=>`<option value="${m}"${classLen()===m?' selected':''}>${m<60?m+' minutes':(m/60)+' hour'+(m>60?'s':'')}</option>`).join('')}</select>
+    </div>
     <div class="card"><p class="k">When the app is closed</p>
       <p class="note">A web page cannot wake your phone on its own. For alerts when this is shut, install the free
         <b>ntfy</b> app, then set the same topic name in the dashboard under
@@ -292,6 +322,193 @@ function paint(){
       <button class="big hide" id="install">Add to home screen</button>
     </div>`;
 }
+/* ---------- Today: one tap when a one-to-one class starts ----------
+   Writes the same record as the dashboard's "Held": booking.held[YYYY-MM-DD]
+   = {at, rate, time}. The date and the time are taken from the phone's clock,
+   the price from the student (their own price, or the normal one for their
+   mode). Admin → Charges then counts it like any other class held. */
+const DAYS=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const localISO=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+/* Monday of this week — the same key the dashboard and the class pages use for a one-week move */
+function thisWeekKey(d=new Date()){
+  const t=new Date(d); t.setHours(0,0,0,0);
+  t.setDate(t.getDate()-((t.getDay()+6)%7));
+  return t.toISOString().slice(0,10);
+}
+const sameDay=(a,b)=>String(a||'').slice(0,3).toLowerCase()===String(b||'').slice(0,3).toLowerCase();
+const clock=d=>{ let h=d.getHours(); const m=String(d.getMinutes()).padStart(2,'0'), ap=h<12?'AM':'PM'; h=h%12||12; return h+'.'+m+' '+ap; };
+/* "8.30 PM" / "8:30pm" / "20.30" → minutes after midnight */
+function mins(t){
+  const m=String(t||'').trim().match(/^(\d{1,2})(?:[.:](\d{2}))?\s*([ap])?\.?m?\.?/i); if(!m) return 24*60;
+  let h=+m[1]%24; const mm=+(m[2]||0), ap=(m[3]||'').toLowerCase();
+  if(ap==='p'&&h<12) h+=12; if(ap==='a'&&h===12) h=0;
+  return h*60+mm;
+}
+const rs=n=>'Rs. '+Number(n||0).toLocaleString('en-US');
+const nowMins=()=>{ const d=new Date(); return d.getHours()*60+d.getMinutes(); };
+const span=m=>{ m=Math.max(0,Math.round(m)); const h=Math.floor(m/60), r=m%60; return h?(h+' h'+(r?' '+r+' min':'')):r+' min'; };
+function classLen(){ try{ return Math.min(240,Math.max(15,+localStorage.getItem('eict.classLen')||60)); }catch(e){ return 60; } }
+const RATES0={online:2000,colombo:5000,gampaha:6500};
+const stuOf=uid=>STU.find(x=>x.id===uid)||{};
+function rateOf(st){
+  if(Number(st&&st.rate)>0) return Number(st.rate);
+  const r=Object.assign({},RATES0,(COURSE.solo&&COURSE.solo.rates)||{});
+  return Number(r[(st&&st.mode)||'online']||r.online||0);
+}
+const MODE={online:'Online',colombo:'Home visit · Colombo',gampaha:'Home visit · Gampaha'};
+/* turn an old single done flag into a dated entry before adding more (same as the dashboard) */
+function heldMap(b){
+  const h=Object.assign({},b.held||{});
+  if(!Object.keys(h).length&&b.done===true&&!b.cancelled)
+    h[String(b.doneAt||b.at||'').slice(0,10)||localISO(new Date())]={legacy:true,time:b.time,at:b.doneAt||b.at||''};
+  return h;
+}
+/* the classes on today's timetable, plus any class already marked held today */
+function todayList(){
+  const today=localISO(new Date()), wk=thisWeekKey(), dname=DAY[new Date().getDay()], out=[], seenId=new Set();
+  BK.forEach(b=>{
+    if(b.status!=='approved') return;
+    const h=(b.held||{})[today];
+    if(b.recordOnly||b.extra||b.cancelled){
+      if(h&&!b.recordOnly&&b.cancelled) return;
+      if(h) out.push({b,slot:h.slot||h.time||b.time,h});
+      return;
+    }
+    const pos=(b.moves||{})[wk]||b;
+    if(sameDay(pos.day,dname)) out.push({b,slot:pos.time||b.time,h,moved:pos!==b});
+    else if(h) out.push({b,slot:h.slot||h.time||b.time,h});
+  });
+  return out.filter(x=>!seenId.has(x.b.id)&&seenId.add(x.b.id))
+    .sort((a,b)=>mins(a.slot)-mins(b.slot));
+}
+function paintToday(){
+  const box=$('#vToday'); if(!box) return;
+  const d=new Date(), today=localISO(d), list=todayList(), now=nowMins(), len=classLen();
+  const done=list.filter(x=>x.h), left=list.filter(x=>!x.h&&!((x.b.missed||{})[today]));
+  const earned=done.reduce((a,x)=>a+(Number(x.h.rate)||rateOf(stuOf(x.b.uid))),0);
+  /* what is happening right now */
+  const run=done.map(x=>({x,start:new Date(x.h.at)})).filter(o=>!isNaN(o.start)&&localISO(o.start)===today)
+    .map(o=>({...o,gone:(d-o.start)/60000})).filter(o=>o.gone>=0&&o.gone<len).sort((a,b)=>a.gone-b.gone)[0];
+  const next=left[0], soon=left.find(x=>mins(x.slot)>=now);
+  let banner='';
+  if(run){
+    const end=new Date(run.start.getTime()+len*60000);
+    banner=`<div class="now run" id="nowBox"><b>In class with ${esc(run.x.b.name||'a student')}</b>
+      <span>Started ${esc(clock(run.start))} · ${esc(span(run.gone))} so far · ends about ${esc(clock(end))}${
+      soon?` · next: ${esc(soon.b.name||'')} at ${esc(soon.slot)}`:''}</span></div>`;
+  }else if(next){
+    const gap=mins(next.slot)-now;
+    banner=gap>=0
+      ? `<div class="now" id="nowBox"><b>Next: ${esc(next.b.name||'a student')} at ${esc(next.slot)}</b><span>in ${esc(span(gap))} — you are free until then</span></div>`
+      : `<div class="now late" id="nowBox"><b>${esc(next.b.name||'A student')} — ${esc(next.slot)}</b><span>${esc(span(-gap))} past the time. Tap Start when the class begins, or Didn't happen.</span></div>`;
+  }else if(list.length){
+    banner=`<div class="now" id="nowBox"><b>All done for today</b><span>${done.length} class${done.length===1?'':'es'} held</span></div>`;
+  }
+  const row=x=>{
+    const b=x.b, st=stuOf(b.uid), miss=(b.missed||{})[today], late=!x.h&&!miss&&mins(x.slot)<now;
+    return `<div class="row" data-row="${esc(b.id)}">
+      <div class="when"><b>${esc(String(x.slot||'').replace(/\s*(AM|PM)$/i,''))}</b><s>${esc((String(x.slot||'').match(/AM|PM/i)||[''])[0])}</s></div>
+      <div><div class="who">${esc(b.name||st.name||'Student')}</div>
+        <div class="meta">${esc(MODE[st.mode||'online']||'Online')} · ${esc(rs(x.h&&Number(x.h.rate)||rateOf(st)))}${b.code?' · '+esc(b.code):''}</div>
+        ${x.moved?'<span class="pill p-wait">moved this week</span>':''}${b.recordOnly||b.extra?'<span class="pill p-wait">extra</span>':''}</div>
+      ${x.h?`<div class="held">✓ Held <small>started ${esc(x.h.time||'')}${x.h.legacy?'':' · '+esc(rs(x.h.rate))}</small>
+          <button class="undo" data-undo="${esc(b.id)}">Undo</button></div>`
+       : miss?`<div class="held miss">Didn't happen today <small>not charged</small>
+          <button class="undo" data-unmiss="${esc(b.id)}">Undo</button></div>`
+       : `<button class="go" data-start="${esc(b.id)}">▶ Start class${late?' (now)':''}</button>
+          <button class="lnk" data-miss="${esc(b.id)}">Didn't happen today</button>`}
+    </div>`;
+  };
+  const solo=STU.filter(x=>x.track==='solo'), others=STU.filter(x=>x.track!=='solo');
+  const opt=x=>`<option value="${esc(x.id)}"${ANY===x.id?' selected':''}>${esc(x.name||x.email||'Student')}${x.code?' — '+esc(x.code):''}</option>`;
+  const byName=(a,b)=>(a.name||'').localeCompare(b.name||'');
+  box.innerHTML=`<div class="card"><p class="k">${esc(DAY[d.getDay()])} · ${esc(d.toLocaleDateString('en-GB',{day:'numeric',month:'short'}))} · ${esc(clock(d))}</p>
+    <h2>${list.length} class${list.length===1?'':'es'} today</h2>
+    ${banner}
+    ${list.length? list.map(row).join('') : '<div class="empty">Nothing on the timetable today. Teaching someone anyway? Use the box below.</div>'}
+    <div class="sum"><div><b>${done.length}</b><s>HELD</s></div><div><b>${left.length}</b><s>TO GO</s></div><div><b>${esc(Number(earned).toLocaleString('en-US'))}</b><s>RS. TODAY</s></div></div>
+    ${COURSE.live&&COURSE.live.zoom?`<a class="btn ok" style="display:block;margin-top:12px" href="${esc(COURSE.live.zoom)}" target="_blank" rel="noopener">Open Zoom</a>`:''}</div>
+  <div class="card"><p class="k">Class with another student</p>
+    <p class="note" style="margin:0">Not on today's list (an extra class, a swapped day)? Pick the student and tap Start. Today's date and the time now are saved.</p>
+    <select id="anyWho"><option value="">Choose the student…</option>
+      ${solo.length?`<optgroup label="One to one">${solo.slice().sort(byName).map(opt).join('')}</optgroup>`:''}
+      ${others.length?`<optgroup label="Other students">${others.slice().sort(byName).map(opt).join('')}</optgroup>`:''}</select>
+    <button class="go" id="anyGo">▶ Start class now</button></div>`;
+}
+async function startClass(id){
+  const b=BK.find(x=>x.id===id); if(!b) return;
+  const st=stuOf(b.uid), d=new Date(), today=localISO(d), held=heldMap(b);
+  if(held[today]) return toast('Already marked held today');
+  const slot=((b.moves||{})[thisWeekKey()]||b).time||b.time||'';
+  const rate=rateOf(st);
+  if(!confirm(`Start ${b.name||'the'}'s class now?\n\n${DAY[d.getDay()]} ${today}, ${clock(d)}\n${rs(rate)} will be charged.`)) return;
+  held[today]={at:d.toISOString(), rate, time:clock(d), slot, by:'phone'};
+  const missed=Object.assign({},b.missed||{}); delete missed[today];
+  try{
+    await FB.updateDoc(FB.doc(FB.db,'bookings',id),{held, missed, done:'held'});
+    b.held=held; b.missed=missed; b.done='held'; paintToday(); buzz();
+    toast('✓ '+(b.name||'Class')+' — held at '+clock(d));
+  }catch(err){ alert('Could not save: '+(err.code||err.message)); }
+}
+async function startOther(){
+  const uid=ANY||($('#anyWho')&&$('#anyWho').value);
+  const st=STU.find(x=>x.id===uid); if(!st) return toast('Choose the student first');
+  const d=new Date(), today=localISO(d), rate=rateOf(st);
+  const reg=BK.find(x=>x.uid===uid&&x.status==='approved'&&!x.cancelled&&!x.extra&&!x.recordOnly);
+  if(reg&&!heldMap(reg)[today]&&todayList().some(x=>x.b.id===reg.id)) return startClass(reg.id);
+  if(!confirm(`Start a class with ${st.name||'this student'} now?\n\n${DAY[d.getDay()]} ${today}, ${clock(d)}\n${rs(rate)} will be charged.`)) return;
+  const entry={at:d.toISOString(), rate, time:clock(d), by:'phone'};
+  try{
+    /* joins their weekly booking (like the dashboard's "add a class already done"),
+       or a record-only booking that never shows in the timetable */
+    const b=[reg,...BK.filter(x=>x.uid===uid&&x.recordOnly)].find(x=>x&&!heldMap(x)[today]);
+    if(b){
+      const held=heldMap(b); held[today]=entry;
+      await FB.updateDoc(FB.doc(FB.db,'bookings',b.id),{held, done:'held'});
+      b.held=held; b.done='held';
+    }else{
+      const rec={uid, code:st.code||'', name:st.name||'', whatsapp:st.whatsapp||'', batch:st.batch||'',
+        day:DAYS[(d.getDay()+6)%7], time:clock(d), status:'approved', cancelled:true, recordOnly:true, extra:false,
+        done:'held', held:{[today]:entry}, at:d.toISOString(), addedBy:'phone'};
+      const ref=await FB.addDoc(FB.collection(FB.db,'bookings'),rec);
+      if(!BK.some(x=>x.id===ref.id)) BK.push({id:ref.id,...rec});
+    }
+    ANY=''; paintToday(); buzz();
+    toast('✓ '+(st.name||'Class')+' — held at '+clock(d));
+  }catch(err){ alert('Could not save: '+(err.code||err.message)); }
+}
+async function undoHeld(id){
+  const b=BK.find(x=>x.id===id); if(!b) return;
+  const today=localISO(new Date()), held=heldMap(b), h=held[today]; if(!h) return;
+  if(!confirm(`Remove today's class for ${b.name||'this student'} (started ${h.time||''})?\n\nIt will not be charged.`)) return;
+  delete held[today]; const left=Object.keys(held).length;
+  try{
+    if(!left&&b.addedBy==='phone') await FB.deleteDoc(FB.doc(FB.db,'bookings',id));
+    else await FB.updateDoc(FB.doc(FB.db,'bookings',id),{held, done:left?'held':false});
+    b.held=held; b.done=left?'held':false; paintToday(); toast('Removed — not charged');
+  }catch(err){ alert('Could not save: '+(err.code||err.message)); }
+}
+async function setMissed(id,on){
+  const b=BK.find(x=>x.id===id); if(!b) return;
+  const today=localISO(new Date()), missed=Object.assign({},b.missed||{});
+  if(on){ if(!confirm(`${b.name||'This student'}'s class did not happen today?\n\nIt will not be charged.`)) return; missed[today]=true; }
+  else delete missed[today];
+  try{ await FB.updateDoc(FB.doc(FB.db,'bookings',id),{missed}); b.missed=missed; paintToday(); }
+  catch(err){ alert('Could not save: '+(err.code||err.message)); }
+}
+let toastT=null;
+function toast(t){
+  let e=$('#toast'); if(!e){ e=document.createElement('div'); e.id='toast'; e.className='toast'; document.body.appendChild(e); }
+  e.textContent=t; e.classList.remove('hide'); clearTimeout(toastT); toastT=setTimeout(()=>e.classList.add('hide'),3200);
+}
+/* keep the clock, "in class" and "next" lines fresh */
+setInterval(()=>{ if(tab==='Today'&&FB&&!document.hidden&&!(document.activeElement&&document.activeElement.id==='anyWho')) paintToday(); },30000);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&tab==='Today'&&FB) paintToday(); });
+document.addEventListener('change',e=>{
+  if(e.target.id==='anyWho') ANY=e.target.value;
+  if(e.target.id==='clsLen'){ try{ localStorage.setItem('eict.classLen',String(+e.target.value||60)); }catch(x){} toast('Classes are '+e.target.value+' minutes'); }
+});
+
 function card(b,act){
   return `<div class="row ${act?'new':''}">
     <div class="when"><b>${esc(String(b.day||'').slice(0,3))}</b><s>${esc(b.time||'')}</s></div>
@@ -311,6 +528,7 @@ document.addEventListener('click',async e=>{
   const t=e.target.closest('[data-t]');
   if(t){ tab=t.dataset.t; $$('.tab').forEach(x=>x.classList.toggle('on',x===t));
     ['Book','Today','Ask','Set'].forEach(k=>$('#v'+k).classList.toggle('hide',k!==tab));
+    if(tab==='Today') paintToday();
     window.scrollTo({top:0,behavior:'smooth'}); return; }
 
   const ok=e.target.closest('[data-ok]'), no=e.target.closest('[data-no]');
@@ -326,6 +544,11 @@ document.addEventListener('click',async e=>{
     }catch(err){ alert('Could not save: '+(err.code||err.message)); }
     return;
   }
+  const sc=e.target.closest('[data-start]'); if(sc) return startClass(sc.dataset.start);
+  const un=e.target.closest('[data-undo]'); if(un) return undoHeld(un.dataset.undo);
+  const ms=e.target.closest('[data-miss]'); if(ms) return setMissed(ms.dataset.miss,true);
+  const um=e.target.closest('[data-unmiss]'); if(um) return setMissed(um.dataset.unmiss,false);
+  if(e.target.id==='anyGo') return startOther();
   if(e.target.id==='askPerm'){
     if(!('Notification' in window)) return alert('This browser cannot show banners.');
     const r=await Notification.requestPermission();
