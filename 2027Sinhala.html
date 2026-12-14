@@ -1552,28 +1552,41 @@ const mineThisWeek=()=>(BOOKINGS||[]).filter(b=>b.uid===(me&&me.uid)&&!b.cancell
 /* Every private class sir marked as held is its own charge, kept on the
    booking as held[YYYY-MM-DD]. Older bookings carry one done flag instead,
    which still counts as a single class. */
-/* this month's live class days and fee, under "Months paid" */
+/* this month's live class days and fee, under "Months paid" — the same rules as sir's list:
+   nothing before the class began or before joining; the month they joined is half if after the 15th;
+   sir's own amount for a month (fees['YYYY-MM']) wins */
 let LV_MONTH;
+const LV_START0={'AL-27':'2026-09-01','AL-27-SI':'2026-10-01'};
 async function lvThisMonth(box,paid){
-  const now=new Date(), y=now.getFullYear(), m=now.getMonth();
-  const id=(profile.batch||'')+'_'+y+'-'+String(m+1).padStart(2,'0');
+  const now=new Date(), y=now.getFullYear(), m=now.getMonth(), mk=y+'-'+String(m+1).padStart(2,'0');
+  const id=(profile.batch||'')+'_'+mk;
   if(!LV_MONTH||LV_MONTH.id!==id){
-    LV_MONTH={id,doc:null};
-    try{ if(FB&&profile.batch){ const d=await FB.getDoc(FB.doc(FB.db,'liveMonths',id)); LV_MONTH.doc=d.exists()?d.data():null; } }catch(e){}
+    LV_MONTH={id,doc:null,info:null};
+    try{ if(FB&&profile.batch){
+      const [d,i]=await Promise.all([FB.getDoc(FB.doc(FB.db,'liveMonths',id)),FB.getDoc(FB.doc(FB.db,'liveMonths',profile.batch+'_info'))]);
+      LV_MONTH.doc=d.exists()?d.data():null; LV_MONTH.info=i.exists()?i.data():null; } }catch(e){}
   }
-  const L=(COURSE&&COURSE.live)||{}, doc=LV_MONTH.doc;
+  const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  const L=(COURSE&&COURSE.live)||{}, doc=LV_MONTH.doc, start=(LV_MONTH.info&&LV_MONTH.info.start)||LV_START0[profile.batch]||'';
   let days=doc&&Array.isArray(doc.days)?doc.days.slice().sort():null;
   if(!days){ const t=String(L.day||'').toLowerCase(), want=['sun','mon','tue','wed','thu','fri','sat'].map((d,i)=>t.includes(d)?i:-1).filter(i=>i>=0);
-    days=[]; for(let d=new Date(y,m,1);d.getMonth()===m;d.setDate(d.getDate()+1)) if(want.includes(d.getDay()))
-      days.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')); }
+    days=[]; for(let d=new Date(y,m,1);d.getMonth()===m;d.setDate(d.getDate()+1)) if(want.includes(d.getDay())&&(!start||iso(d)>=start)) days.push(iso(d)); }
   const n=String((doc&&doc.fee)||L.fee||'').replace(/,/g,'').match(/\d+/), fee=n?Number(n[0]):0;
+  let j0=/^\d{4}-\d{2}-\d{2}$/.test(profile.joined||'')?profile.joined:'';
+  if(!j0&&profile.at){ const a=profile.at, d=typeof a.toDate==='function'?a.toDate():a.seconds?new Date(a.seconds*1000):new Date(a); if(!isNaN(d)) j0=iso(d); }
+  const join=[j0,start].filter(Boolean).sort().pop()||'';
+  let amount=fee, why='';
+  if(join&&mk<join.slice(0,7)) amount=0;
+  else if(join&&mk===join.slice(0,7)&&+join.slice(8,10)>15){ amount=Math.round(fee/2); why=' (half month)'; }
+  if(profile.fees&&Object.prototype.hasOwnProperty.call(profile.fees,mk)){ amount=Number(profile.fees[mk])||0; why=''; }
+  if(join) days=days.filter(d=>d>=join);
   const on=paid.includes(new Date(y,m,1).toISOString().slice(0,7));
-  if(!days.length&&!fee) return;
+  if(!days.length&&!amount) return;
   const el=document.createElement('div');
   el.style.cssText='margin-top:10px;font-family:var(--m);font-size:12.5px;color:var(--dim);line-height:1.7';
   el.innerHTML=`<b style="color:var(--paper)">${now.toLocaleDateString('en-GB',{month:'long'})}:</b> ${days.length} class${days.length===1?'':'es'}${days.length?' — '
-    +days.map(d=>new Date(d+'T00:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric'})).join(', '):''}${fee?' · Rs. '+fee.toLocaleString('en-US'):''}
-    · <b style="color:${on?'var(--live-ink)':'var(--gold)'}">${on?'Paid':'Not paid yet'}</b>`;
+    +days.map(d=>new Date(d+'T00:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric'})).join(', '):''}${' · '+(amount?'Rs. '+amount.toLocaleString('en-US')+why:'no fee this month')}
+    ${amount?`· <b style="color:${on?'var(--live-ink)':'var(--gold)'}">${on?'Paid':'Not paid yet'}</b>`:''}`;
   box.querySelectorAll('[data-lvthis]').forEach(x=>x.remove()); el.dataset.lvthis='1'; box.appendChild(el);
 }
 function mySessions(){

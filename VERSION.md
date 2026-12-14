@@ -16,6 +16,21 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
 
 ---
 
+**5.26.0** (15 Dec 2026) — **Live class fees from the day each student joined**:
+- **Class began on** (per class): English medium from 1 Sep 2026, Sinhala medium from 1 Oct 2026. You can change
+  it in the card. There is no fee for months before it.
+- **Joined** date for each student: it starts as the day they made their account, and sir can change it in the list.
+  There is no fee for months before they joined.
+- **The month they joined:** joined on or before the 15th → full fee. Joined after the 15th → **half** fee. Their
+  bill lists only the classes from the day they joined.
+- **✏️ Amount:** change the fee of one month for one student. Type 0 to remove that month, or leave it empty to go
+  back to the normal amount. The list shows "amount set by sir (normal …)".
+- **Earlier months:** each student shows the months since joining that are still not paid. Totals show "Earlier months
+  due". The WhatsApp reminder and the bill PDF list them, with a **Total due**.
+- The student's Payments tab uses the same rules (half month, no fee, sir's amount).
+- **Firestore rules changed:** a student cannot set their own join date or month fees, not even at sign-up.
+  **Publish the rules.**
+
 **5.25.0** (15 Dec 2026) — **Live group class: monthly fees in one place**:
 - Admin → **Private timetable** → new card **Live class · monthly fees**, under Charges and bills.
 - Pick the **class** (English / Sinhala medium …) and the **month** (‹ ›).
