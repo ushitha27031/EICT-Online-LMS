@@ -952,8 +952,12 @@ timetable:{ n:'Private timetable', r:()=>`
         <div class="fld"><label>Student</label><select id="pcWho"></select></div>
         <div class="fld"><label>Date</label><input type="date" id="pcDate"></div>
         <div class="fld"><label>Time</label><input id="pcTime" placeholder="8.30 PM"></div>
+        <div class="fld"><label>Price for this class (Rs.) — optional</label><input id="pcPrice" inputmode="numeric" placeholder="Empty = the student's own price"></div>
         <div class="fld"><label>&nbsp;</label><button class="b b1" id="pcAdd">Add class</button></div>
       </div>
+      <details id="pcGrp" style="margin:4px 0 10px"><summary style="cursor:pointer;font-size:14px">Group class? Tick the other students who were in it</summary>
+        <p class="hint" style="margin:8px 0">Each student gets this class on their own bill (at the price above, or their own price) and pays on their own.</p>
+        <div id="pcOthers" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px;max-height:240px;overflow:auto"></div></details>
       <div id="pcMsg" style="font-size:14px"></div>
     </div>
     <div id="chgSum">Loading…</div>
@@ -1679,7 +1683,8 @@ function sessionsOf(uid){
   BK.filter(b=>b.uid===uid&&b.status==='approved').forEach(b=>{
     const h=b.held||{}, ks=Object.keys(h);
     if(ks.length) ks.forEach(d=>out.push({id:h[d]&&h[d].legacy?b.id:b.id+'@'+d, bid:b.id, date:d,
-      day:b.day, time:(h[d]&&h[d].time)||b.time, amount:Number(h[d]&&h[d].rate)||rateOf(st), extra:!!b.extra}));
+      day:b.day, time:(h[d]&&h[d].time)||b.time, amount:Number(h[d]&&h[d].rate)||rateOf(st), extra:!!b.extra,
+      group:(h[d]&&h[d].group&&h[d].with)||null}));
     else if(b.done===true&&!b.cancelled) out.push({id:b.id, bid:b.id, legacyOnly:true,
       date:String(b.doneAt||b.at||'').slice(0,10), day:b.day, time:b.time, amount:rateOf(st), extra:!!b.extra});
   });
@@ -1757,31 +1762,47 @@ async function addPastClass(){
   if(!st) return say('Pick a student.',true);
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)) return say('Pick the date.',true);
   if(!time) return say('Type the time, such as 8.30 PM.',true);
-  if(sessionsOf(uid).some(x=>x.date===date&&String(x.time).replace(/\s/g,'').toLowerCase()===time.replace(/\s/g,'').toLowerCase()))
-    return say(ordinalDate(date)+' '+time+' is already there.',true);
-  const entry={at:new Date().toISOString(), rate:rateOf(st), time, addedLater:true};
+  const pv=($('#pcPrice')&&$('#pcPrice').value||'').trim(), price=Math.round(+pv.replace(/[^0-9.]/g,'')||0);
+  if(pv&&!(price>0)) return say('Type the price in rupees, such as 2000, or leave it empty.',true);
+  /* a group class: the student above plus everyone ticked */
+  const sts=[st,...$$('#pcOthers [data-pco]:checked').map(c=>STU.find(x=>x.id===c.dataset.pco)).filter(x=>x&&x.id!==uid)];
+  const norm=t=>String(t).replace(/\s/g,'').toLowerCase();
+  const dup=sts.filter(x=>sessionsOf(x.id).some(y=>y.date===date&&norm(y.time)===norm(time)));
+  if(dup.length) return say(ordinalDate(date)+' '+time+' is already there for '+dup.map(x=>x.name||'').join(', ')+'.',true);
+  const many=sts.length>1, gid=many?'g'+Date.now():'';
   try{
-    const b=BK.find(x=>x.uid===uid&&x.status==='approved'&&!x.cancelled&&!x.extra)
-          ||BK.find(x=>x.uid===uid&&x.recordOnly);
-    if(b){
-      const held=heldMap(b); held[date]=entry;
-      await fb.updateDoc(fb.doc(fb.db,'bookings',b.id),{held, done:'held'});
-      b.held=held; b.done='held';
-    }else{
-      const rec={uid, code:st.code||'', name:st.name||'', whatsapp:st.whatsapp||'', batch:st.batch||'',
-        day:DAYS[(new Date(date+'T00:00:00').getDay()+6)%7], time, status:'approved', cancelled:true,
-        recordOnly:true, extra:false, done:'held', held:{[date]:entry}, at:new Date().toISOString(), addedBy:'teacher'};
-      const ref=await fb.addDoc(fb.collection(fb.db,'bookings'),rec);
-      BK.push({id:ref.id,...rec});
+    const done=[];
+    for(const s1 of sts){
+      const entry={at:new Date().toISOString(), rate:price||rateOf(s1), time, addedLater:true};
+      if(many){ entry.group=gid; entry.with=sts.filter(y=>y!==s1).map(y=>y.name||'Student'); }
+      const b=[BK.find(x=>x.uid===s1.id&&x.status==='approved'&&!x.cancelled&&!x.extra),...BK.filter(x=>x.uid===s1.id&&x.recordOnly)]
+        .find(x=>x&&!heldMap(x)[date]);
+      if(b){
+        const held=heldMap(b); held[date]=entry;
+        await fb.updateDoc(fb.doc(fb.db,'bookings',b.id),{held, done:'held'});
+        b.held=held; b.done='held';
+      }else{
+        const rec={uid:s1.id, code:s1.code||'', name:s1.name||'', whatsapp:s1.whatsapp||'', batch:s1.batch||'',
+          day:DAYS[(new Date(date+'T00:00:00').getDay()+6)%7], time, status:'approved', cancelled:true,
+          recordOnly:true, extra:false, done:'held', held:{[date]:entry}, at:new Date().toISOString(), addedBy:'teacher'};
+        const ref=await fb.addDoc(fb.collection(fb.db,'bookings'),rec);
+        BK.push({id:ref.id,...rec});
+      }
+      done.push((s1.name||'')+' '+rs(entry.rate));
     }
-    say('Added '+ordinalDate(date)+' '+time+' for '+(st.name||'')+' — '+rs(entry.rate)+'.');
-    $('#pcTime').value=''; CHG_OPEN=uid; drawBookings();
+    say('Added '+ordinalDate(date)+' '+time+(many?' (group class)':'')+' for '+done.join(', ')+'.');
+    $('#pcTime').value=''; if($('#pcPrice')) $('#pcPrice').value='';
+    $$('#pcOthers [data-pco]').forEach(c=>c.checked=false);
+    CHG_OPEN=uid; drawBookings();
   }catch(e){ if(!guard('the timetable',e)) say('Could not add: '+(e.code||e.message),true); }
 }
 function fillPastWho(){
   const sel=$('#pcWho'); if(!sel||sel.options.length) return;
   const list=STU.slice().sort((a,b)=>(a.track==='solo'?0:1)-(b.track==='solo'?0:1)||(a.name||'').localeCompare(b.name||''));
   sel.innerHTML=list.map(x=>`<option value="${esc(x.id)}">${esc(x.name||x.email||'')} — ${esc(x.code||'no number')}</option>`).join('');
+  const box=$('#pcOthers');
+  if(box) box.innerHTML=list.map(x=>`<label style="display:flex;gap:8px;align-items:center;font-size:14px;padding:6px 8px;border:1px solid var(--wire);border-radius:8px;cursor:pointer">
+    <input type="checkbox" data-pco="${esc(x.id)}"> ${esc(x.name||x.email||'')} <span style="color:var(--dim);font-size:12px">${esc(x.code||'')}</span></label>`).join('');
 }
 function drawCharges(){
   const box=$('#chgSum'); if(!box) return;
@@ -1811,7 +1832,7 @@ function drawChargeOne(){
       <span style="font-family:var(--m);font-size:12.5px;color:var(--gold)">${esc(st.code||'')}</span>
       <span style="margin-left:auto;font-family:var(--m);font-size:12.5px;color:var(--dim)">${rs(rateOf(st))} a class now</span></div>
     <div class="tbl-box"><table class="ed"><thead><tr><th>Date</th><th>Time</th><th>Amount</th><th>Status</th><th></th></tr></thead><tbody>
-      ${ss.map(x=>`<tr><td>${esc(ordinalDate(x.date))}${x.extra?' <span style="color:var(--gold);font-size:12px">extra</span>':''}</td>
+      ${ss.map(x=>`<tr><td>${esc(ordinalDate(x.date))}${x.group?' <span style="color:var(--live);font-size:12px">group · with '+esc(x.group.join(', '))+'</span>':x.extra?' <span style="color:var(--gold);font-size:12px">extra</span>':''}</td>
         <td>${esc(x.time||'')}</td><td>${rs(x.amount)}</td>
         <td><b style="color:${x.paid?'var(--live)':x.claimed?'var(--gold)':'var(--signal)'}">${x.paid?'Paid':x.claimed?'Says paid':'Due'}</b>
           ${x.paid?`<button class="del" style="margin-left:8px" data-unpay="${esc(x.id)}">Undo</button>`

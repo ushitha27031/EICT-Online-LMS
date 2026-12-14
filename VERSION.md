@@ -16,6 +16,18 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
 
 ---
 
+**5.24.0** (15 Dec 2026) — **Group classes** (two or more students in one class, each paying on their own):
+- **Phone → Today → Class with other students:** tick everyone in the class (search by name or number). Type
+  **Price for each student** (for example 2000), or leave it empty to use each student's own price. Tap **▶ Start class
+  now — 2 students**. The confirm shows each name, their price and the total.
+- Each student gets the class on **their own** booking and bill. One can pay now and the other later; each is marked
+  paid on its own in Admin → Charges.
+- On a class already on today's list, **Group class? Add other students ↓** ticks that student. Then tick the others.
+- Today shows "group with …" on each student. Admin → Charges shows a green "group · with …" tag. The student's
+  payments page says "group class" (no other names).
+- **Admin → Private timetable → Add a past class:** a new **Price for this class** box and **Group class? Tick the
+  other students** add a past group class for everyone at once.
+
 **5.23.0** (15 Dec 2026) — **One tap when a one-to-one class starts** (phone page, `Teacher.html`):
 - The phone page now opens on **Today**: today's one-to-one classes in time order. A class moved to today for
   this week is included and marked "moved this week".
