@@ -1,5 +1,5 @@
 /* ============================================================
-   EICT · Checkpoint uploads → your Google Drive
+   EICT · Drive uploads + AI marking (Claude)
 
    Students' answer sheets (CamScanner PDFs or photos) and the
    marked sheets you send back are saved into one folder in YOUR
@@ -21,18 +21,35 @@
    part's upload window is open. Marked sheets: only you. The
    website's sign-in token is checked against your Firestore rules
    on every upload, so nobody can fill your Drive from outside.
+
+   AI MARKING (only you can use it). Claude reads a student's answer
+   sheet from Drive, marks it against your marking scheme, and the
+   website shows you the marks to check. Nothing reaches the student
+   until you press Send.
+     5. console.anthropic.com → API keys → Create key → copy it.
+     6. In this Apps Script: ⚙ Project Settings → Script Properties →
+        Add script property:  ANTHROPIC_API_KEY  =  (paste the key)
+        → Save. The key stays here, never on the website.
+     7. Deploy → Manage deployments → ✏ (edit) → Version: New version
+        → Deploy. The Web app URL stays the same.
+   Papers are marked with the Message Batches API (half price): a
+   paper usually comes back within a few minutes, at most 24 hours.
    ============================================================ */
 var PROJECT = 'eict-60955';
 var ROOT = 'EICT Checkpoint Answers';
 var MAX_MB = 25;
+var AI_MODEL = 'claude-opus-5-5';            // the website can choose claude-sonnet-5-5 (cheaper)
+var AI_MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5'];
+var API = 'https://api.anthropic.com/v1/messages/batches';
 
 function doGet() {
-  return out({ ok: true, app: 'eict-cp-upload', v: 1, folder: root().getUrl() });
+  return out({ ok: true, app: 'eict-cp-upload', v: 2, ai: !!key(), folder: root().getUrl() });
 }
 
 function doPost(e) {
   try {
     var q = JSON.parse(e.postData.contents);
+    if (q.action) return out(teacher(q));
     var uid = claim(q.token, 'user_id');
     if (!uid || !/^[A-Za-z0-9_-]{1,64}$/.test(String(q.cp || ''))) return out({ ok: false, error: 'signin' });
     var cp = read('cp/' + q.cp, q.token);
@@ -53,22 +70,207 @@ function doPost(e) {
       folder = sub(sub(top, 'Part ' + part), clean(a.code) + ' ' + clean(a.name));
       name = clean(a.code) + ' Part ' + part;
     }
-    var mime = String(q.mime || '').toLowerCase();
-    var ext = { 'application/pdf': '.pdf', 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp',
-                'image/heic': '.heic', 'image/heif': '.heif' }[mime];
-    if (!ext) return out({ ok: false, error: 'type' });
-    var bytes = Utilities.base64Decode(String(q.data || ''));
-    if (!bytes.length) return out({ ok: false, error: 'empty' });
-    if (bytes.length > MAX_MB * 1048576) return out({ ok: false, error: 'big' });
-    var stamp = Utilities.formatDate(new Date(), 'Asia/Colombo', 'yyyy-MM-dd HH-mm-ss');
-    var k = 1, it = folder.getFiles();
-    while (it.hasNext()) { it.next(); k++; }
-    var file = folder.createFile(Utilities.newBlob(bytes, mime, name + ' (' + k + ') ' + stamp + ext));
-    try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (x) {}
-    return out({ ok: true, url: file.getUrl(), id: file.getId(), name: file.getName() });
+    return out(save(folder, name, q));
   } catch (err) {
     return out({ ok: false, error: String(err && err.message || err) });
   }
+}
+
+/* one file into a folder, shared "anyone with the link can view" */
+function save(folder, name, q) {
+  var mime = String(q.mime || '').toLowerCase();
+  var ext = { 'application/pdf': '.pdf', 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp',
+              'image/heic': '.heic', 'image/heif': '.heif' }[mime];
+  if (!ext) return { ok: false, error: 'type' };
+  var bytes = Utilities.base64Decode(String(q.data || ''));
+  if (!bytes.length) return { ok: false, error: 'empty' };
+  if (bytes.length > MAX_MB * 1048576) return { ok: false, error: 'big' };
+  var stamp = Utilities.formatDate(new Date(), 'Asia/Colombo', 'yyyy-MM-dd HH-mm-ss');
+  var k = 1, it = folder.getFiles();
+  while (it.hasNext()) { it.next(); k++; }
+  var file = folder.createFile(Utilities.newBlob(bytes, mime, name + ' (' + k + ') ' + stamp + ext));
+  try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (x) {}
+  return { ok: true, url: file.getUrl(), id: file.getId(), name: file.getName() };
+}
+
+/* ============================================================
+   Teacher-only actions: uploads for a student, marking schemes,
+   and AI marking. The sign-in token must be able to read
+   site/notify, which only the teacher can.
+   ============================================================ */
+function teacher(q) {
+  if (!claim(q.token, 'user_id') || !allowed('site/notify', q.token)) return { ok: false, error: 'owner' };
+  var a = q.action;
+  if (a === 'ping') return { ok: true, ai: !!key(), models: AI_MODELS };
+  if (a === 'upload') {
+    var top, folder, name;
+    if (q.kind === 'scheme') {
+      folder = sub(sub(root(), 'Marking schemes'), clean(q.label));
+      name = clean(q.label) + ' - marking scheme';
+    } else if (q.kind === 'weekly') {
+      top = sub(sub(root(), 'Weekly papers'), 'W' + pad(+q.week + 1));
+      folder = sub(top, clean(q.code) + ' ' + clean(q.name));
+      name = clean(q.code) + ' W' + pad(+q.week + 1) + ' (added by sir)';
+    } else if (q.kind === 'paper') {
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(String(q.cp || ''))) return { ok: false, error: 'checkpoint' };
+      var cp = read('cp/' + q.cp, q.token);
+      if (!cp) return { ok: false, error: 'checkpoint' };
+      var part = { A: 'A', B: 'B', C: 'C' }[q.part] || 'A';
+      top = sub(root(), 'CP' + pad(cp.n) + ' ' + clean(cp.title));
+      folder = sub(sub(top, 'Part ' + (part === 'C' ? 'B' : part)), clean(q.code) + ' ' + clean(q.name));
+      name = clean(q.code) + ' Part ' + part + ' (added by sir)';
+    } else return { ok: false, error: 'kind' };
+    return save(folder, name, q);
+  }
+  if (a === 'mark') return mark(q);
+  if (a === 'result') return result(q);
+  return { ok: false, error: 'action' };
+}
+
+function key() { return PropertiesService.getScriptProperties().getProperty('ANTHROPIC_API_KEY') || ''; }
+
+/* ---------- Drive link → what Claude can read ---------- */
+function driveId(url) {
+  var m = /\/(?:file\/d|document\/d|presentation\/d|drive\/folders|folders)\/([A-Za-z0-9_-]{10,})/.exec(url) ||
+          /[?&]id=([A-Za-z0-9_-]{10,})/.exec(url);
+  return m ? m[1] : '';
+}
+var IMG = { 'image/jpeg': 1, 'image/png': 1, 'image/gif': 1, 'image/webp': 1 };
+function blocksOf(url, label) {
+  url = String(url || '').trim();
+  var blobs = [], id = driveId(url);
+  if (id) {
+    var f = null, folder = null;
+    try { f = DriveApp.getFileById(id); } catch (x) {}
+    if (!f) { try { folder = DriveApp.getFolderById(id); } catch (x) {} }
+    if (!f && !folder) throw { error: 'access', url: url, label: label };
+    if (folder) {
+      var list = [], it = folder.getFiles();
+      while (it.hasNext()) list.push(it.next());
+      list.sort(function (a, b) { return a.getName() < b.getName() ? -1 : 1; });
+      list.forEach(function (x) { blobs.push(blobOf(x)); });
+    } else blobs.push(blobOf(f));
+  } else if (/^https?:\/\//i.test(url)) {
+    var r = UrlFetchApp.fetch(url, { muteHttpExceptions: true, followRedirects: true });
+    if (r.getResponseCode() !== 200) throw { error: 'access', url: url, label: label };
+    blobs.push(r.getBlob());
+  } else throw { error: 'link', url: url, label: label };
+  var res = [];
+  blobs.forEach(function (b) {
+    if (!b) return;
+    var t = String(b.getContentType() || '').toLowerCase().split(';')[0];
+    var bytes = b.getBytes();
+    if (bytes.length > 30 * 1048576) throw { error: 'big', url: url, label: label };
+    var data = Utilities.base64Encode(bytes);
+    if (t === 'application/pdf') res.push({ type: 'document', source: { type: 'base64', media_type: t, data: data } });
+    else if (IMG[t]) res.push({ type: 'image', source: { type: 'base64', media_type: t, data: data } });
+  });
+  if (!res.length) throw { error: 'type', url: url, label: label };
+  return res;
+}
+function blobOf(f) {
+  var t = f.getMimeType();
+  if (t === 'application/vnd.google-apps.document' || t === 'application/vnd.google-apps.presentation') return f.getAs('application/pdf');
+  if (t === 'image/heic' || t === 'image/heif') { try { return f.getAs('image/jpeg'); } catch (x) { return null; } }
+  return f.getBlob();
+}
+
+/* ---------- send one paper to Claude (Message Batches: half price) ---------- */
+function mark(q) {
+  var k = key();
+  if (!k) return { ok: false, error: 'nokey' };
+  var parts = (q.parts || []).filter(function (p) { return p && p.key; });
+  if (!parts.length) return { ok: false, error: 'parts' };
+  var model = AI_MODELS.indexOf(q.model) >= 0 ? q.model : AI_MODEL;
+  var content = [], papers = [];
+  try {
+    var sc = q.scheme || {};
+    if (sc.text) content.push({ type: 'text', text: 'MARKING SCHEME (from the teacher):\n' + String(sc.text).slice(0, 60000) });
+    (sc.files || []).forEach(function (u, i) { blocksOf(u, 'scheme ' + (i + 1)).forEach(function (b) { content.push(b); }); });
+    if (!content.length) return { ok: false, error: 'noscheme' };
+    content[content.length - 1].cache_control = { type: 'ephemeral' };     // the same scheme for every student of this paper
+    (q.papers || []).forEach(function (p) {
+      var bl = blocksOf(p.url, p.label);
+      papers.push({ type: 'text', text: 'STUDENT ANSWERS — ' + (p.label || 'answer sheet') + ':' });
+      bl.forEach(function (b) { papers.push(b); });
+    });
+  } catch (x) {
+    if (x && x.error) return { ok: false, error: x.error, url: x.url || '', label: x.label || '' };
+    throw x;
+  }
+  if (!papers.length) return { ok: false, error: 'nopaper' };
+  content.push({ type: 'text', text: task(q, parts) });
+  papers.forEach(function (b) { content.push(b); });
+  var body = { requests: [{ custom_id: String(q.id || 'paper').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64), params: {
+    model: model, max_tokens: 16000,
+    system: SYSTEM,
+    messages: [{ role: 'user', content: content }],
+    output_config: { effort: 'medium', format: { type: 'json_schema', schema: schema(parts) } }
+  } }] };
+  var r = UrlFetchApp.fetch(API, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { 'x-api-key': k, 'anthropic-version': '2026-10-21' }, payload: JSON.stringify(body) });
+  var code = r.getResponseCode(), text = r.getContentText();
+  if (code !== 200) return { ok: false, error: code === 401 ? 'badkey' : code === 429 || code === 529 ? 'busy' : 'ai', detail: code + ' ' + text.slice(0, 300) };
+  var j = JSON.parse(text);
+  return { ok: true, batch: j.id, model: model };
+}
+
+/* ---------- has Claude finished? ---------- */
+function result(q) {
+  var k = key();
+  if (!k) return { ok: false, error: 'nokey' };
+  if (!/^[A-Za-z0-9_-]{1,100}$/.test(String(q.batch || ''))) return { ok: false, error: 'batch' };
+  var h = { 'x-api-key': k, 'anthropic-version': '2026-10-21' };
+  var r = UrlFetchApp.fetch(API + '/' + q.batch, { headers: h, muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) return { ok: false, error: 'ai', detail: r.getResponseCode() + ' ' + r.getContentText().slice(0, 300) };
+  var b = JSON.parse(r.getContentText());
+  if (b.processing_status !== 'ended') return { ok: true, status: 'working' };
+  if (!b.results_url) return { ok: false, error: 'ai', detail: 'no results' };
+  var lines = UrlFetchApp.fetch(b.results_url, { headers: h, muteHttpExceptions: true }).getContentText().split('\n').filter(String);
+  if (!lines.length) return { ok: false, error: 'ai', detail: 'empty results' };
+  var x = JSON.parse(lines[0]).result || {};
+  if (x.type !== 'succeeded') return { ok: false, error: x.type === 'expired' ? 'expired' : 'ai', detail: JSON.stringify(x.error || x.type).slice(0, 300) };
+  var m = x.message || {};
+  if (m.stop_reason === 'refusal') return { ok: false, error: 'refusal' };
+  if (m.stop_reason === 'max_tokens') return { ok: false, error: 'long' };
+  var t = (m.content || []).filter(function (c) { return c.type === 'text'; }).map(function (c) { return c.text; }).join('');
+  var j = null;
+  try { j = JSON.parse(t); } catch (e) { var g = /\{[\s\S]*\}/.exec(t); try { j = g && JSON.parse(g[0]); } catch (e2) {} }
+  if (!j) return { ok: false, error: 'ai', detail: 'unreadable answer' };
+  return { ok: true, status: 'done', result: j, usage: m.usage || null, model: m.model || '' };
+}
+
+var SYSTEM = 'You are an experienced Sri Lankan G.C.E. A/L ICT examiner, marking a student\'s answer sheet for their teacher. ' +
+  'Mark strictly by the teacher\'s marking scheme: give marks only where the scheme gives them, allow partial marks where the scheme allows, ' +
+  'and accept correct answers written differently (other wording, Sinhala or English). Read handwriting carefully, page by page; ' +
+  'if something cannot be read, do not guess — give no mark for it and say so in "doubts". Never give more than a question\'s maximum. ' +
+  'The teacher checks everything before the student sees it, so be honest about anything you are unsure of.';
+
+function task(q, parts) {
+  return 'TASK: Mark the answer sheet below for ' + (q.student ? String(q.student).slice(0, 80) : 'the student') +
+    ' — ' + String(q.label || 'paper').slice(0, 120) + '.\n' +
+    'Report every question or sub-question you marked in "questions" (part = one of: ' + parts.map(function (p) { return p.key + ' = ' + p.label; }).join(', ') +
+    '; q = the question number as printed, e.g. "1", "2(a)(ii)"; got and max in marks; why = one short line: what earned or lost marks).\n' +
+    'In "parts" give one entry per part with its total, scaled to these maximums: ' +
+    parts.map(function (p) { return p.key + ' (' + p.label + ') out of ' + p.max; }).join('; ') +
+    '. If the scheme\'s own total for a part differs, scale it to that maximum and say so in "doubts". Round to whole marks (halves allowed).\n' +
+    (q.note ? 'Teacher\'s instructions: ' + String(q.note).slice(0, 2000) + '\n' : '') +
+    '"feedback": 2–4 short, kind, specific sentences to the student about what to improve — in ' + (q.lang === 'si' ? 'Sinhala' : 'English') + '.\n' +
+    '"doubts": anything the teacher should check (unclear handwriting, missing pages, an answer the scheme does not cover); empty if none.\n' +
+    '"readable": false only if the file is not this student\'s answer sheet, or is blank, or cannot be read at all — then say why in "problem".';
+}
+function schema(parts) {
+  var keys = parts.map(function (p) { return p.key; });
+  return { type: 'object', additionalProperties: false,
+    properties: {
+      readable: { type: 'boolean' }, problem: { type: 'string' }, name_on_paper: { type: 'string' },
+      questions: { type: 'array', items: { type: 'object', additionalProperties: false,
+        properties: { part: { type: 'string', enum: keys }, q: { type: 'string' }, got: { type: 'number' }, max: { type: 'number' }, why: { type: 'string' } },
+        required: ['part', 'q', 'got', 'max', 'why'] } },
+      parts: { type: 'array', items: { type: 'object', additionalProperties: false,
+        properties: { key: { type: 'string', enum: keys }, got: { type: 'number' }, max: { type: 'number' } }, required: ['key', 'got', 'max'] } },
+      feedback: { type: 'string' }, doubts: { type: 'string' } },
+    required: ['readable', 'problem', 'name_on_paper', 'questions', 'parts', 'feedback', 'doubts'] };
 }
 
 /* ---------- helpers ---------- */

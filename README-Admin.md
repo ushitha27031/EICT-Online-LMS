@@ -113,6 +113,26 @@ The dashboard also **never guesses a profile**. If the Firestore read fails it
 signs you out and says so, rather than inventing an account and opening the
 page — which is the bug that was in `Class.html`.
 
+## AI marking (Claude)
+
+Claude marks a student's answer sheet against your marking scheme. **You check every mark before the student sees it.**
+
+**Set up once.** The AI marking runs in the same Apps Script as the checkpoint Drive upload (`cp/drive-upload.gs.txt`).
+1. Open your Apps Script project and replace the whole file with the new `cp/drive-upload.gs.txt`. Press Save.
+2. Get a key at console.anthropic.com → API keys → Create key.
+3. In Apps Script: ⚙ Project Settings → Script Properties → Add script property `ANTHROPIC_API_KEY` = the key → Save.
+   The key stays in the Apps Script and is never put on the website.
+4. Deploy → Manage deployments → ✏ edit → Version: **New version** → Deploy. The URL does not change.
+5. Admin → Weekly marks → 🤖 AI marking → Marking schemes → **Test the connection**. It should say "Claude key found".
+
+**Every paper.**
+1. **Add the scheme.** Weekly papers: Admin → Weekly marks → 🤖 AI marking → **Marking schemes**, then pick the week. Checkpoints: Checkpoint Manager → paper → Answer sheets → **🤖 Marking scheme**. Type the scheme, add PDFs or photos of it, or both.
+2. **Mark.** Press **🤖 Mark with AI** on a paper, or **Mark all waiting**. Claude reads the student's Drive file. It uses the Message Batches API at half price, so a paper usually takes a few minutes and at most 24 hours. The page checks by itself.
+3. **Check and send.** Claude's marks and a short note fill the boxes, with question-by-question reasons and anything to check (⚠). Change anything, then press **Send**. Only then does the student get the mark.
+4. **When Claude cannot open the paper.** This happens if the link is not shared, or if it is the wrong file. Use **📎 Upload paper** (weekly) or **📎 Upload answer sheet** (checkpoint) to upload the student's paper yourself. For a paper given by hand, use **➕ Add a paper for a student** (weekly).
+
+**Cost.** Claude Opus 5.5 costs about $0.05–0.15 a paper; Claude Sonnet 5.5 costs about half that. You choose the model in the scheme box. The bar shows the last 30 days' total.
+
 ## Still to do
 
 The student side (`Class.html`) has not been rewritten yet: slip upload, the

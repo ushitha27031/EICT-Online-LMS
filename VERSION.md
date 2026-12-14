@@ -16,6 +16,20 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
 
 ---
 
+**5.16.0** (14 Dec 2026) — **AI marking with Claude** (weekly papers and checkpoints):
+- **Marking scheme** for each week's paper and each checkpoint: type it, add PDFs or photos of it, or both.
+- **🤖 Mark with AI** on a paper (or **Mark all waiting**). The Drive-upload Apps Script sends the student's answer
+  sheet and the scheme to Claude. It uses the Message Batches API at half price and usually takes a few minutes.
+- **Sir approves.** Claude's marks and a short note fill the boxes, with question-by-question reasons and
+  "⚠ please check". Sir changes anything and presses Send. **Nothing reaches the student before that.**
+- **Checkpoints:** Claude gives MCQ /50, Structured /40 and Essay /60; the final mark is worked out as before.
+- **Sir uploads a paper:** 📎 Upload paper replaces a link that will not open. ➕ Add a paper for a student
+  covers a paper given by hand. On checkpoints, 📎 Upload answer sheet adds Part A, B or C.
+- The Claude key stays in the Apps Script (Script Properties); it is never on the website. Model: Claude Opus 5.5,
+  or Claude Sonnet 5.5 (cheaper). The bar shows the last 30 days' cost.
+- **Firestore rules changed** (aiScheme, aimark; sir may add a submission or an answer sheet for a student).
+- **Apps Script changed** (`cp/drive-upload.gs.txt`): paste the new code, add `ANTHROPIC_API_KEY`, deploy a new version.
+
 **5.15.0** (12 Dec 2026) — **Checkpoint results students can see**:
 - **Why some students saw nothing:** the checkpoint page and the study plan only listed papers that were
   published *and* meant for the student's class. A paper given by hand (never published), or a student from

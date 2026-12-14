@@ -9,7 +9,7 @@
    Claude bumps V, DATE and NOTE with every update.
    ============================================================ */
 (function () {
-  var V = '5.15.0', DATE = '2026-12-12', NOTE = 'Checkpoint results: a "Your marks are out" window opens once for each student with the total, %, place, badge, coins, MCQ / Structured / Essay, sir\'s note and the marked paper. Results now show for every student sir marked, even for a paper given by hand or never published, on the checkpoint page and in My Marks.';
+  var V = '5.16.0', DATE = '2026-12-14', NOTE = 'AI marking with Claude: sir adds a marking scheme, Claude reads the student\'s answer sheet from Drive and suggests the marks and a note, and sir checks and presses Send — only then does the student get it. Sir can also upload a student\'s paper when the link does not open, or for a paper given by hand. For weekly papers and checkpoints.';
   window.EICT_VERSION = V;
   var me = document.currentScript && document.currentScript.src;
   var day = new Date(DATE + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
