@@ -441,6 +441,14 @@ service cloud.firestore {
       allow write: if owner();
     }
 
+    // Live group class: the class days of each month, for the monthly bill
+    // (liveMonths/{batch}_{YYYY-MM}). Dates and the fee only, nothing personal.
+    // Signed-in students read them; only you write.
+    match /liveMonths/{id} {
+      allow read: if request.auth != null;
+      allow write: if owner();
+    }
+
     // Recordings of live classes, one document per class. Private unless
     // you switch a class's recordings on (show: true) in Admin.
     match /recordings/{batch} {

@@ -16,6 +16,21 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
 
 ---
 
+**5.25.0** (15 Dec 2026) — **Live group class: monthly fees in one place**:
+- Admin → **Private timetable** → new card **Live class · monthly fees**, under Charges and bills.
+- Pick the **class** (English / Sinhala medium …) and the **month** (‹ ›).
+- **Class days** come from the class timetable (e.g. every Saturday). Tap a day to mark **no class** (tap again to bring
+  it back). **+ Add a day** adds an extra class.
+- **Fee this month** starts from the class page's fee and can be changed for one month.
+- Every live student of that class is listed as **Paid** or **Due**. **Mark paid** / **Undo** uses the same months as
+  the student card. Totals show received and still due.
+- **Remind** opens WhatsApp with the month, fee and class dates. **Bill PDF** downloads that student's bill for the
+  month with every class date, the time and the monthly fee (and PAID once paid).
+- Students' **Payments** tab now shows "Months paid" and this month's classes, fee and Paid / Not paid.
+- Fixed: Charges and bills did not draw when there were no private bookings yet.
+- **Firestore rules changed:** new `liveMonths` (class days of a month). Students can read them, only sir can change
+  them. **Publish the rules.**
+
 **5.24.0** (15 Dec 2026) — **Group classes** (two or more students in one class, each paying on their own):
 - **Phone → Today → Class with other students:** tick everyone in the class (search by name or number). Type
   **Price for each student** (for example 2000), or leave it empty to use each student's own price. Tap **▶ Start class
