@@ -1539,7 +1539,7 @@ function mySessions(){
   (BOOKINGS||[]).filter(b=>b.uid===(me&&me.uid)&&b.status==='approved').forEach(b=>{
     const h=b.held||{}, ks=Object.keys(h);
     if(ks.length) ks.forEach(d=>out.push({id:h[d]&&h[d].legacy?b.id:b.id+'@'+d, date:d, day:b.day,
-      time:(h[d]&&h[d].time)||b.time, rate:h[d]&&h[d].rate, extra:!!b.extra}));
+      time:(h[d]&&h[d].time)||b.time, rate:h[d]&&h[d].rate, extra:!!b.extra, group:!!(h[d]&&h[d].group)}));
     else if(b.done===true&&!b.cancelled) out.push({id:b.id, date:String(b.doneAt||b.at||'').slice(0,10),
       day:b.day, time:b.time, extra:!!b.extra});
   });
@@ -1689,7 +1689,7 @@ function paintPay(){
       ${done.slice().reverse().map(b=>{const pd=paidIds.has(b.id), cl=claimed.has(b.id);
         return `<div class="pp ${pd?'':'shut'}"><span class="pp-n">${esc(String(b.day).slice(0,3))}</span>
           <span><span class="pp-t">${esc(niceClassDate(b.date))}</span>
-            <span class="pp-m">${esc(b.time)} · Rs. ${(Number(b.rate)||rate).toLocaleString()}${b.extra?' · extra class':''}</span></span>
+            <span class="pp-m">${esc(b.time)} · Rs. ${(Number(b.rate)||rate).toLocaleString()}${b.group?' · group class':b.extra?' · extra class':''}</span></span>
           <span class="pp-s ${pd?'open':cl?'sent':'shut'}">${pd?'Paid':cl?'Waiting for sir':'Due'}</span></div>`;}).join('')}`
       :'<p style="color:var(--dim);margin:0">Nothing to pay yet. A class is added here once sir marks it as held.</p>'}
 

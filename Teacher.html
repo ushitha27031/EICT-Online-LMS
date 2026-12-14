@@ -101,6 +101,13 @@ input:focus{outline:none;border-color:var(--gold)}
 .held{grid-column:1/-1;margin-top:8px;padding:12px 14px;border-radius:12px;background:rgba(63,217,154,.12);
   border:1px solid rgba(63,217,154,.4);color:var(--live);font-weight:600;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .held.miss{background:rgba(255,194,75,.1);border-color:rgba(255,194,75,.35);color:var(--gold)}
+.picks{display:grid;gap:6px;margin-top:10px;max-height:330px;overflow:auto}
+.pick{display:grid;grid-template-columns:26px 1fr auto;align-items:center;gap:8px;padding:11px 12px;border-radius:12px;
+  background:var(--sunk);border:1px solid var(--wire);cursor:pointer}
+.pick input{width:22px;height:22px;margin:0;accent-color:var(--live)}
+.pick small{font-family:var(--m);font-size:11.5px;color:var(--dim)}
+.pick.on{border-color:var(--live);background:rgba(63,217,154,.1)}
+.lab{display:block;font-family:var(--m);font-size:12px;color:var(--dim);margin-top:12px}
 .held small{font-family:var(--m);font-weight:400;font-size:12px;color:var(--dim)}
 .held .undo{margin-left:auto;font-family:var(--m);font-size:12px;color:var(--dim);border:1px solid var(--wire-2);padding:7px 11px;border-radius:10px}
 .lnk{font-family:var(--m);font-size:12px;color:var(--dim);text-decoration:underline;margin-top:8px;grid-column:1/-1;justify-self:start;padding:4px 0}
@@ -196,7 +203,7 @@ const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelect
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const VERSION=document.querySelector('meta[name=version]').content;
 $('#ver').textContent='v'+VERSION;
-let FB=null, BK=[], REQ=[], STU=[], COURSE={}, tab='Today', ANY='', seen=new Set(), firstLoad=true;
+let FB=null, BK=[], REQ=[], STU=[], COURSE={}, tab='Today', PICK=new Set(), FIND='', PRICE='', seen=new Set(), firstLoad=true;
 
 /* ---------- a short chime, made in the browser ---------- */
 function chime(){
@@ -411,29 +418,29 @@ function paintToday(){
       <div><div class="who">${esc(b.name||st.name||'Student')}</div>
         <div class="meta">${esc(MODE[st.mode||'online']||'Online')} · ${esc(rs(x.h&&Number(x.h.rate)||rateOf(st)))}${b.code?' · '+esc(b.code):''}</div>
         ${x.moved?'<span class="pill p-wait">moved this week</span>':''}${b.recordOnly||b.extra?'<span class="pill p-wait">extra</span>':''}</div>
-      ${x.h?`<div class="held">✓ Held <small>started ${esc(x.h.time||'')}${x.h.legacy?'':' · '+esc(rs(x.h.rate))}</small>
+      ${x.h?`<div class="held">✓ Held <small>started ${esc(x.h.time||'')}${x.h.legacy?'':' · '+esc(rs(x.h.rate))}${x.h.with&&x.h.with.length?' · group with '+esc(x.h.with.join(', ')):''}</small>
           <button class="undo" data-undo="${esc(b.id)}">Undo</button></div>`
        : miss?`<div class="held miss">Didn't happen today <small>not charged</small>
           <button class="undo" data-unmiss="${esc(b.id)}">Undo</button></div>`
        : `<button class="go" data-start="${esc(b.id)}">▶ Start class${late?' (now)':''}</button>
-          <button class="lnk" data-miss="${esc(b.id)}">Didn't happen today</button>`}
+          <button class="lnk" data-miss="${esc(b.id)}">Didn't happen today</button>
+          <button class="lnk" data-grp="${esc(b.uid)}">Group class? Add other students ↓</button>`}
     </div>`;
   };
-  const solo=STU.filter(x=>x.track==='solo'), others=STU.filter(x=>x.track!=='solo');
-  const opt=x=>`<option value="${esc(x.id)}"${ANY===x.id?' selected':''}>${esc(x.name||x.email||'Student')}${x.code?' — '+esc(x.code):''}</option>`;
-  const byName=(a,b)=>(a.name||'').localeCompare(b.name||'');
   box.innerHTML=`<div class="card"><p class="k">${esc(DAY[d.getDay()])} · ${esc(d.toLocaleDateString('en-GB',{day:'numeric',month:'short'}))} · ${esc(clock(d))}</p>
     <h2>${list.length} class${list.length===1?'':'es'} today</h2>
     ${banner}
     ${list.length? list.map(row).join('') : '<div class="empty">Nothing on the timetable today. Teaching someone anyway? Use the box below.</div>'}
     <div class="sum"><div><b>${done.length}</b><s>HELD</s></div><div><b>${left.length}</b><s>TO GO</s></div><div><b>${esc(Number(earned).toLocaleString('en-US'))}</b><s>RS. TODAY</s></div></div>
     ${COURSE.live&&COURSE.live.zoom?`<a class="btn ok" style="display:block;margin-top:12px" href="${esc(COURSE.live.zoom)}" target="_blank" rel="noopener">Open Zoom</a>`:''}</div>
-  <div class="card"><p class="k">Class with another student</p>
-    <p class="note" style="margin:0">Not on today's list (an extra class, a swapped day)? Pick the student and tap Start. Today's date and the time now are saved.</p>
-    <select id="anyWho"><option value="">Choose the student…</option>
-      ${solo.length?`<optgroup label="One to one">${solo.slice().sort(byName).map(opt).join('')}</optgroup>`:''}
-      ${others.length?`<optgroup label="Other students">${others.slice().sort(byName).map(opt).join('')}</optgroup>`:''}</select>
-    <button class="go" id="anyGo">▶ Start class now</button></div>`;
+  <div class="card" id="grpCard"><p class="k">Class with other students · one or a group</p>
+    <p class="note" style="margin:0">Not on today's list, or a group class (for example two students together)? Tick everyone in the class and tap Start.
+      Each student gets the class on their own bill and pays on their own.</p>
+    <input id="pickFind" placeholder="Search a name or number…" value="${esc(FIND)}" autocomplete="off">
+    <div class="picks" id="picks">${pickList()}</div>
+    <label class="lab" for="pickPrice">Price for each student, this class (Rs.)</label>
+    <input id="pickPrice" inputmode="numeric" placeholder="Empty = each student's own price" value="${esc(PRICE)}">
+    <button class="go" id="anyGo">${goLabel()}</button></div>`;
 }
 async function startClass(id){
   const b=BK.find(x=>x.id===id); if(!b) return;
@@ -450,32 +457,56 @@ async function startClass(id){
     toast('✓ '+(b.name||'Class')+' — held at '+clock(d));
   }catch(err){ alert('Could not save: '+(err.code||err.message)); }
 }
+/* the tick list: one-to-one students first; anyone else when searched for or ticked */
+function pickList(){
+  const q=FIND.trim().toLowerCase();
+  const hit=x=>!q||((x.name||'')+' '+(x.code||'')+' '+(x.email||'')).toLowerCase().includes(q);
+  const list=STU.filter(x=>PICK.has(x.id)||(hit(x)&&(x.track==='solo'||q)))
+    .sort((a,b)=>(PICK.has(b.id)-PICK.has(a.id))||((a.track==='solo'?0:1)-(b.track==='solo'?0:1))||(a.name||'').localeCompare(b.name||''));
+  return list.map(x=>`<label class="pick${PICK.has(x.id)?' on':''}"><input type="checkbox" data-pick="${esc(x.id)}"${PICK.has(x.id)?' checked':''}>
+      <span>${esc(x.name||x.email||'Student')}</span><small>${esc({online:'Online',colombo:'Colombo',gampaha:'Gampaha'}[x.mode||'online'])} · ${esc(Number(rateOf(x)).toLocaleString('en-US'))}</small></label>`).join('')
+    || `<div class="empty">${q?'No student with that name.':'No one-to-one students yet. Search for any student.'}</div>`;
+}
+const goLabel=()=>'▶ Start class now'+(PICK.size>1?' — '+PICK.size+' students':'');
+function priceEach(){ const n=Math.round(+String(PRICE).replace(/[^0-9.]/g,'')||0); return n>0?n:0; }
 async function startOther(){
-  const uid=ANY||($('#anyWho')&&$('#anyWho').value);
-  const st=STU.find(x=>x.id===uid); if(!st) return toast('Choose the student first');
-  const d=new Date(), today=localISO(d), rate=rateOf(st);
-  const reg=BK.find(x=>x.uid===uid&&x.status==='approved'&&!x.cancelled&&!x.extra&&!x.recordOnly);
-  if(reg&&!heldMap(reg)[today]&&todayList().some(x=>x.b.id===reg.id)) return startClass(reg.id);
-  if(!confirm(`Start a class with ${st.name||'this student'} now?\n\n${DAY[d.getDay()]} ${today}, ${clock(d)}\n${rs(rate)} will be charged.`)) return;
-  const entry={at:d.toISOString(), rate, time:clock(d), by:'phone'};
+  const sts=[...PICK].map(id=>STU.find(x=>x.id===id)).filter(Boolean);
+  if(!sts.length) return toast('Tick the student first');
+  if(String(PRICE).trim()&&!priceEach()) return toast('Type the price in rupees, e.g. 2000');
+  const d=new Date(), today=localISO(d), wk=thisWeekKey(), onToday=new Set(todayList().map(x=>x.b.id));
+  const plan=sts.map(st=>{
+    const reg=BK.find(x=>x.uid===st.id&&x.status==='approved'&&!x.cancelled&&!x.extra&&!x.recordOnly);
+    const b=[reg,...BK.filter(x=>x.uid===st.id&&x.recordOnly)].find(x=>x&&!heldMap(x)[today]);
+    return {st, b, rate:priceEach()||rateOf(st), slot:b&&onToday.has(b.id)?(((b.moves||{})[wk]||b).time||b.time):''};
+  });
+  const tot=plan.reduce((a,x)=>a+x.rate,0), many=plan.length>1;
+  if(!confirm(`Start ${many?'a group class':'a class'} now?\n\n${DAY[d.getDay()]} ${today}, ${clock(d)}\n\n`
+    +plan.map(x=>`${x.st.name||'Student'} — ${rs(x.rate)}`).join('\n')
+    +(many?`\n\nTotal ${rs(tot)}. Each student pays on their own.`:''))) return;
+  const gid=many?'g'+d.getTime():'';
   try{
-    /* joins their weekly booking (like the dashboard's "add a class already done"),
-       or a record-only booking that never shows in the timetable */
-    const b=[reg,...BK.filter(x=>x.uid===uid&&x.recordOnly)].find(x=>x&&!heldMap(x)[today]);
-    if(b){
-      const held=heldMap(b); held[today]=entry;
-      await FB.updateDoc(FB.doc(FB.db,'bookings',b.id),{held, done:'held'});
-      b.held=held; b.done='held';
-    }else{
-      const rec={uid, code:st.code||'', name:st.name||'', whatsapp:st.whatsapp||'', batch:st.batch||'',
-        day:DAYS[(d.getDay()+6)%7], time:clock(d), status:'approved', cancelled:true, recordOnly:true, extra:false,
-        done:'held', held:{[today]:entry}, at:d.toISOString(), addedBy:'phone'};
-      const ref=await FB.addDoc(FB.collection(FB.db,'bookings'),rec);
-      if(!BK.some(x=>x.id===ref.id)) BK.push({id:ref.id,...rec});
+    for(const x of plan){
+      const entry={at:d.toISOString(), rate:x.rate, time:clock(d), by:'phone'};
+      if(x.slot) entry.slot=x.slot;
+      if(many){ entry.group=gid; entry.with=plan.filter(y=>y!==x).map(y=>y.st.name||'Student'); }
+      if(x.b){
+        /* joins their weekly booking (like the dashboard's "add a class already done") */
+        const held=heldMap(x.b); held[today]=entry;
+        const missed=Object.assign({},x.b.missed||{}); delete missed[today];
+        await FB.updateDoc(FB.doc(FB.db,'bookings',x.b.id),{held, missed, done:'held'});
+        x.b.held=held; x.b.missed=missed; x.b.done='held';
+      }else{
+        /* or a record-only booking that never shows in the timetable */
+        const st=x.st, rec={uid:st.id, code:st.code||'', name:st.name||'', whatsapp:st.whatsapp||'', batch:st.batch||'',
+          day:DAYS[(d.getDay()+6)%7], time:clock(d), status:'approved', cancelled:true, recordOnly:true, extra:false,
+          done:'held', held:{[today]:entry}, at:d.toISOString(), addedBy:'phone'};
+        const ref=await FB.addDoc(FB.collection(FB.db,'bookings'),rec);
+        if(!BK.some(y=>y.id===ref.id)) BK.push({id:ref.id,...rec});
+      }
     }
-    ANY=''; paintToday(); buzz();
-    toast('✓ '+(st.name||'Class')+' — held at '+clock(d));
-  }catch(err){ alert('Could not save: '+(err.code||err.message)); }
+    PICK.clear(); FIND=''; PRICE=''; paintToday(); buzz();
+    toast('✓ '+plan.map(x=>x.st.name||'Student').join(' + ')+' — held at '+clock(d));
+  }catch(err){ alert('Could not save: '+(err.code||err.message)); paintToday(); }
 }
 async function undoHeld(id){
   const b=BK.find(x=>x.id===id); if(!b) return;
@@ -502,10 +533,16 @@ function toast(t){
   e.textContent=t; e.classList.remove('hide'); clearTimeout(toastT); toastT=setTimeout(()=>e.classList.add('hide'),3200);
 }
 /* keep the clock, "in class" and "next" lines fresh */
-setInterval(()=>{ if(tab==='Today'&&FB&&!document.hidden&&!(document.activeElement&&document.activeElement.id==='anyWho')) paintToday(); },30000);
+setInterval(()=>{ if(tab==='Today'&&FB&&!document.hidden&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#grpCard'))) paintToday(); },30000);
+document.addEventListener('input',e=>{
+  if(e.target.id==='pickFind'){ FIND=e.target.value; $('#picks').innerHTML=pickList(); }
+  if(e.target.id==='pickPrice') PRICE=e.target.value;
+});
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&tab==='Today'&&FB) paintToday(); });
 document.addEventListener('change',e=>{
-  if(e.target.id==='anyWho') ANY=e.target.value;
+  const pk=e.target.closest&&e.target.closest('[data-pick]');
+  if(pk){ pk.checked?PICK.add(pk.dataset.pick):PICK.delete(pk.dataset.pick);
+    pk.closest('.pick').classList.toggle('on',pk.checked); $('#anyGo').textContent=goLabel(); }
   if(e.target.id==='clsLen'){ try{ localStorage.setItem('eict.classLen',String(+e.target.value||60)); }catch(x){} toast('Classes are '+e.target.value+' minutes'); }
 });
 
@@ -549,6 +586,9 @@ document.addEventListener('click',async e=>{
   const ms=e.target.closest('[data-miss]'); if(ms) return setMissed(ms.dataset.miss,true);
   const um=e.target.closest('[data-unmiss]'); if(um) return setMissed(um.dataset.unmiss,false);
   if(e.target.id==='anyGo') return startOther();
+  const gp=e.target.closest('[data-grp]');
+  if(gp){ PICK.add(gp.dataset.grp); paintToday(); const c=$('#grpCard'); if(c) c.scrollIntoView({behavior:'smooth',block:'start'});
+    toast('Now tick the other students in the class'); return; }
   if(e.target.id==='askPerm'){
     if(!('Notification' in window)) return alert('This browser cannot show banners.');
     const r=await Notification.requestPermission();
