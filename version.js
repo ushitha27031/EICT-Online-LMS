@@ -9,7 +9,7 @@
    Claude bumps V, DATE and NOTE with every update.
    ============================================================ */
 (function () {
-  var V = '5.18.0', DATE = '2026-12-14', NOTE = 'Marking schemes now live on each week of the Study plan. A student sees the marking scheme on their study plan only after they sent that paper and sir sent their mark. AI marking uses the same scheme, so there is nothing extra to upload. Test the connection now checks the Claude key for free, and a missing credit is explained.';
+  var V = '5.19.0', DATE = '2026-12-14', NOTE = 'AI marking, automatic: when a student sends a weekly paper, Claude marks it straight away — a tick or a cross on every answer, the correct answer, and why marks were lost. Sir sees the marked PDF, can download, fix and upload his own, then approves: the paper is saved in Drive (English/Sinhala Medium → Week NN → Answer sheets) and only then sent to the student.';
   window.EICT_VERSION = V;
   var me = document.currentScript && document.currentScript.src;
   var day = new Date(DATE + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });

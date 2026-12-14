@@ -16,6 +16,19 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
 
 ---
 
+**5.19.0** (14 Dec 2026) — **Automatic AI marking with a marked PDF**:
+- **Marks itself:** with "Mark every paper automatically" on, a student's page tells the Apps Script the moment they send a
+  weekly paper. Claude gets the week's marking scheme, the question paper and the answers. A student can trigger this
+  at most 3 times per paper.
+- **Real marking, not just a total:** for every question Claude gives ✓ right, ✗ wrong or ◐ partly right, the correct
+  answer, and why marks were lost (also for essay-type answers), plus where the answer sits on the page.
+- **The marked PDF:** the student's own pages with ✓ / ✗ and marks in the margin, the total on page 1, and a marking
+  report page with correct answers and reasons (Sinhala prints correctly). **👁 See** or **⬇ Download** it. To fix
+  something, upload your own corrected PDF.
+- **✅ Approve & send:** the PDF is saved in your study plan Drive folder under **English/Sinhala Medium → Week NN →
+  Answer sheets** (folders made if missing), then the mark and the paper go to the student. Nothing goes out before you approve.
+- **Apps Script changed** (paste the new code and deploy a new version). No rules change.
+
 **5.18.0** (14 Dec 2026) — **Marking scheme on the study plan**:
 - Admin → **Study plan** → each week now has **📝 Marking scheme**: a Drive link, an uploaded file, typed answers,
   or any of these. It is saved separately from the public study plan.

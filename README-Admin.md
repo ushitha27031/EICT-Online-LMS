@@ -125,11 +125,21 @@ Claude marks a student's answer sheet against your marking scheme. **You check e
 4. Deploy → Manage deployments → ✏ edit → Version: **New version** → Deploy. The URL does not change.
 5. Admin → Weekly marks → 🤖 AI marking → ⚙ AI settings → **Test the connection**. It should say "Claude accepted the key". This check is free and uses no credits. With no credits left, marking a paper says "no credits left".
 
-**Every paper.**
-1. **Add the scheme.** Weekly papers: Admin → **Study plan** → the week → **📝 Marking scheme**. Add a Drive link, upload a file, type the answers, or any of these. It stays hidden: a student sees it on their study plan only after they sent that paper **and** you sent their mark. Checkpoints: Checkpoint Manager → paper → Answer sheets → **🤖 Marking scheme**.
-2. **Mark.** Press **🤖 Mark with AI** on a paper, or **Mark all waiting**. Claude reads the student's Drive file. It uses the Message Batches API at half price, so a paper usually takes a few minutes and at most 24 hours. The page checks by itself.
-3. **Check and send.** Claude's marks and a short note fill the boxes, with question-by-question reasons and anything to check (⚠). Change anything, then press **Send**. Only then does the student get the mark.
-4. **When Claude cannot open the paper.** This happens if the link is not shared, or if it is the wrong file. Use **📎 Upload paper** (weekly) or **📎 Upload answer sheet** (checkpoint) to upload the student's paper yourself. For a paper given by hand, use **➕ Add a paper for a student** (weekly).
+**Every weekly paper (automatic).**
+1. **Settings (once).** Admin → Weekly marks → 🤖 AI marking → ⚙ AI settings:
+   - Tick **Mark every paper automatically**.
+   - Paste your **study plan Drive folder** (the one with "English Medium" and "Sinhala Medium").
+   - Press Save.
+2. **The scheme.** Admin → **Study plan** → the week → **📝 Marking scheme**: a link, a file, or typed answers. The week's question paper link is sent to Claude too.
+3. **A student sends a paper.** Their page tells the Apps Script, and Claude marks it at once. No button is needed. A student can trigger this at most 3 times per paper, so nobody can spend your credits.
+4. **You check.** Open Weekly marks. Each paper shows ✓ / ✗ for every question, the correct answer and why marks were lost. The mark and the note are filled in.
+   - **👁 See the marked paper** / **⬇ Download it** show the student's own pages with ✓ / ✗ and marks in the margin, then a marking report (correct answers and reasons; Sinhala prints correctly).
+   - To change something, download it, fix it, then **📎 Upload my corrected PDF**.
+5. **✅ Approve & send.** The marked PDF (or your corrected one) is saved in **English/Sinhala Medium → Week NN → Answer sheets**, and the student gets the mark and the paper. Nothing reaches them before this. After this they also see the week's marking scheme.
+
+You can still press **🤖 Mark with AI** on any paper, for example when automatic marking is off or a link was fixed. Checkpoints work as before (🤖 Marking scheme + 🤖 Mark with AI on each card).
+
+When Claude cannot open a paper (the link is not shared, or it is the wrong file), use **📎 Upload paper**, or **➕ Add a paper for a student** for one given by hand.
 
 **Cost.** Claude Opus 5.5 costs about $0.05–0.15 a paper; Claude Sonnet 5.5 costs about half that. You choose the model in the scheme box. The bar shows the last 30 days' total.
 
