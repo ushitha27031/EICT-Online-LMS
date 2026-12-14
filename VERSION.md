@@ -16,6 +16,22 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
 
 ---
 
+**5.23.0** (15 Dec 2026) — **One tap when a one-to-one class starts** (phone page, `Teacher.html`):
+- The phone page now opens on **Today**: today's one-to-one classes in time order. A class moved to today for
+  this week is included and marked "moved this week".
+- **▶ Start class**: one tap (and OK) saves that the class was held. The date and the time come from the phone's
+  clock, and the price is the student's own price or the normal price for their mode. Admin → Charges counts it
+  like any other class held.
+- **Undo** removes today's class if it was a mistake. **Didn't happen today** records a missed class, which is
+  not charged.
+- **Class with another student**: pick any student and tap **▶ Start class now**, for an extra class or a
+  swapped day. It joins the student's weekly booking, or is kept on a record-only booking that never shows in
+  the timetable.
+- **Time**: a line at the top shows the next class and how long until it, or "In class with … · ends about …"
+  while a class is running. A class that is past its time and not started shows in red. Below that: classes
+  held, classes to go and the rupees earned today.
+- Alerts tab → **One class lasts** (45 min to 3 hours, default 1 hour) sets the "ends about" time.
+
 **5.22.0** (15 Dec 2026) — **A special price for a one-to-one student**:
 - Admin → **Students** → a student's card → **✏️ Price**: type the price per class for that student, online or home
   visit. Leave it empty to go back to the normal price for their mode.

@@ -9,7 +9,7 @@
    Claude bumps V, DATE and NOTE with every update.
    ============================================================ */
 (function () {
-  var V = '5.22.0', DATE = '2026-12-15', NOTE = 'One-to-one students can have their own price: Admin → Students → ✏️ Price sets a special price per class for that student (online or home visit). Unpaid classes already held can take the new price too, and the student sees their own price on their payments page.';
+  var V = '5.23.0', DATE = '2026-12-15', NOTE = 'One tap when a one-to-one class starts: the phone page (Teacher.html) opens on Today with your classes in time order. Tap ▶ Start class and the date, the time and the student\'s price are saved, so Charges counts it. A box below records a class with any other student. It also shows the next class, how long until it, and when the current class ends.';
   window.EICT_VERSION = V;
   var me = document.currentScript && document.currentScript.src;
   var day = new Date(DATE + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
