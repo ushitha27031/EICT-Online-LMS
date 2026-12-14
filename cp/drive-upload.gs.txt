@@ -50,6 +50,7 @@ function doPost(e) {
   try {
     var q = JSON.parse(e.postData.contents);
     if (q.action === 'auto') return out(autoMark(q));
+    if (q.action === 'myfile') return out(myFile(q));
     if (q.action) return out(teacher(q));
     var uid = claim(q.token, 'user_id');
     if (!uid || !/^[A-Za-z0-9_-]{1,64}$/.test(String(q.cp || ''))) return out({ ok: false, error: 'signin' });
@@ -252,11 +253,20 @@ function autoMark(q) {
   var parts = +sc.partA > 0 ? [{ key: 'a', label: 'Part A (MCQ)', max: +sc.partA }, { key: 'b', label: 'Part B', max: 100 - sc.partA }] : [{ key: 'p', label: 'Paper', max: 100 }];
   var r = mark({ id: 'w_' + id, model: p.getProperty('MODEL'), note: p.getProperty('NOTE') || '',
     scheme: { text: sc.text, files: sc.url ? [sc.url] : [] }, paper: sc.paper,
-    papers: [{ label: 'answer sheet', url: s.link }], mcq: s.mcq || null,
+    papers: [{ label: 'answer sheet', url: s.link }], mcq: s.mcq || null, pages: q.pages || null,
     parts: parts,
     label: 'Week ' + (w + 1) + (sc.title ? ' — ' + sc.title : ''), student: (s.name || '') + ' (' + (s.code || '') + ')', lang: track === 'journeySin' ? 'si' : 'en' });
   p.setProperty('job_' + id, JSON.stringify({ at: Date.now(), link: s.link, batch: r.batch || '', model: r.model || '', error: r.ok ? '' : r.error, label: r.label || '', parts: parts }));
   return { ok: true, started: !!r.ok };
+}
+function myFile(q) {
+  var uid = claim(q.token, 'user_id'), w = parseInt(q.week, 10), track = q.track === 'journeySin' ? 'journeySin' : 'journey', p = props();
+  if (!uid || !(w >= 0 && w < 60)) return { ok: false, error: 'signin' };
+  if (p.getProperty('AUTO') !== '1' || !p.getProperty('sch_' + track + '_' + w)) return { ok: true, skipped: 'off' };
+  var s = read('submissions/' + uid + '__JW' + w, q.token);
+  if (!s || s.track !== track || !s.link) return { ok: false, error: 'submission' };
+  if (parseInt(p.getProperty('cnt_' + uid + '__JW' + w) || '0', 10) >= 3) return { ok: true, skipped: 'limit' };
+  return file({ url: s.link });
 }
 function jobs() {
   var all = props().getProperties(), o = {};
@@ -290,9 +300,15 @@ function mark(q) {
     }
     if (q.mcq && q.mcq.length) papers.push({ type: 'text', text: 'STUDENT\'S PART A (MCQ) ANSWERS, typed on the website (question number: option chosen; 0 = not answered):\n' +
       q.mcq.map(function (v, i) { return (i + 1) + ': ' + (+v || 0); }).join(', ') });
-    (q.papers || []).forEach(function (p) {
+    var pg = goodPages(q.pages);
+    if (pg) {
+      papers.push({ type: 'text', text: 'STUDENT ANSWERS: ' + pg.length + ' page' + (pg.length > 1 ? 's' : '') + ', each a picture with a red coordinate grid ' +
+        '(the numbers on the edges are percent of the page width across the top and bottom, and percent of the page height down both sides).' });
+      pg.forEach(function (x, i) { papers.push({ type: 'text', text: 'STUDENT PAGE ' + (i + 1) + ' of ' + pg.length + ':' });
+        papers.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: x.data } }); });
+    } else (q.papers || []).forEach(function (p) {
       var bl = blocksOf(p.url, p.label);
-      papers.push({ type: 'text', text: 'STUDENT ANSWERS — ' + (p.label || 'answer sheet') + ':' });
+      papers.push({ type: 'text', text: 'STUDENT ANSWERS — ' + (p.label || 'answer sheet') + ' (page numbers in your answer count ONLY these pages, from 1):' });
       bl.forEach(function (b) { papers.push(b); });
     });
   } catch (x) {
@@ -300,7 +316,7 @@ function mark(q) {
     throw x;
   }
   if (!papers.length) return { ok: false, error: 'nopaper' };
-  content.push({ type: 'text', text: task(q, parts) });
+  content.push({ type: 'text', text: task(q, parts, !!goodPages(q.pages)) });
   papers.forEach(function (b) { content.push(b); });
   var body = { requests: [{ custom_id: String(q.id || 'paper').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64), params: {
     model: model, max_tokens: 24000,
@@ -347,7 +363,14 @@ var SYSTEM = 'You are an experienced Sri Lankan G.C.E. A/L ICT examiner, marking
   'if something cannot be read, do not guess — give no mark for it and say so in "doubts". Never give more than a question\'s maximum. ' +
   'The teacher checks everything before the student sees it, so be honest about anything you are unsure of.';
 
-function task(q, parts) {
+/* the student's pages as gridded pictures, made by the website: [{data: base64 JPEG, w, h}] */
+function goodPages(p) {
+  if (!p || !p.length || p.length > 20) return null;
+  var total = 0;
+  for (var i = 0; i < p.length; i++) { var d = String((p[i] || {}).data || ''); if (!/^[A-Za-z0-9+\/=]{100,}$/.test(d.slice(0, 200))) return null; total += d.length; }
+  return total < 40 * 1048576 ? p : null;
+}
+function task(q, parts, grid) {
   return 'TASK: Mark the answer sheet below for ' + (q.student ? String(q.student).slice(0, 80) : 'the student') +
     ' — ' + String(q.label || 'paper').slice(0, 120) + '.\n' +
     'Report every question or sub-question you marked in "questions", in order (part = one of: ' + parts.map(function (p) { return p.key + ' = ' + p.label; }).join(', ') +
@@ -367,6 +390,8 @@ function task(q, parts) {
     '- "note": a short explanation box wherever marks were lost or something should be added (what is wrong, the right answer, why), and after the LAST sub-question of each question one line "Question N total = x / y". ' +
     'x,y = the top-left corner of an EMPTY area (blank lines, no writing) near that question; w = its width (0–1); keep each note under 300 characters.\n' +
     'Never put a tick, cross, score or note on top of the student\'s writing; use the margins and empty lines.\n' +
+    (grid ? 'POSITIONS: read x and y off the red grid on each STUDENT PAGE and give them as fractions (e.g. 37% across = 0.37). page = the STUDENT PAGE number. ' +
+      'A tick goes just after the end of the line it marks, at the height of that line; a score goes in the right margin (x about 0.88–0.93) at the height of the sub-question\'s first line. Check every position against the grid before answering.\n' : '') +
     '"summary": the final MARK SUMMARY for the end of the paper: text = each question\'s total, each part\'s total, the TOTAL out of 100, and one line of focus areas; ' +
     'page, x, y, w = an empty area on the last page big enough for about 8 lines (page 0 if there is no room).\n' +
     (q.mcq && q.mcq.length ? 'Part A is the MCQ answers typed on the website: mark each against the scheme as its own question ("1", "2", …, part ' + parts[0].key + ') with page 0 (they are not on the pages).\n' : '') +

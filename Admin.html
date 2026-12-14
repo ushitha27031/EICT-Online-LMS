@@ -2895,7 +2895,8 @@ async function aiMark(r,quiet){
   const aid='w_'+r.id, wk=(RM.weeks||[])[r.week]||{};
   AIR[aid]={status:'sending'}; aiPaint(aid);
   const sc=await aiSchemeOf(r.track,r.week);
-  AIR[aid]=await EICT_AIM.start(aid,{scheme:sc,paper:(wk.paper||{}).url||'',mcq:r.mcq||null,papers:[{label:'answer sheet',url:r.link}],parts:aiPartsFor(sc),
+  let pages=null; try{ pages=await EICT_AIM.sendPages(r.link); }catch(e){}      /* gridded pictures: exact positions (else the file itself) */
+  AIR[aid]=await EICT_AIM.start(aid,{scheme:sc,paper:(wk.paper||{}).url||'',mcq:r.mcq||null,pages,papers:[{label:'answer sheet',url:r.link}],parts:aiPartsFor(sc),
     label:'Week '+((r.week||0)+1)+(wk.title?' — '+wk.title:''),student:(r.name||'')+' ('+(r.code||'')+')',lang:aiLang()});
   aiPaint(aid);
   if(!quiet&&AIR[aid].status==='error') toast(EICT_AIM.why(AIR[aid].error));

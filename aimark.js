@@ -93,7 +93,7 @@
     const set = await settings(), sc = job.scheme !== undefined ? job.scheme : await scheme(job.schemeKey);
     if (!sc || !(sc.text || (sc.files || []).length)) return save(id, { status: 'error', error: 'noscheme' });
     await save(id, { status: 'sending', error: '', result: null, at: X.serverTimestamp() });
-    const r = await call({ action: 'mark', id, model: job.model || set.model, scheme: { text: sc.text || '', files: (sc.files || []).map(f => f.url) }, paper: job.paper || '', mcq: job.mcq || null,
+    const r = await call({ action: 'mark', id, model: job.model || set.model, scheme: { text: sc.text || '', files: (sc.files || []).map(f => f.url) }, paper: job.paper || '', mcq: job.mcq || null, pages: job.pages || null,
       note: [set.note, sc.note].filter(Boolean).join('\n'), papers: job.papers, parts: job.parts, label: job.label, student: job.student, lang: job.lang });
     if (!r.ok) return save(id, { status: 'error', error: r.error || 'ai', detail: r.detail || '', label: r.label || '', link: r.url || '' });
     return save(id, { status: 'working', batch: r.batch, model: r.model, parts: job.parts, sentAt: Date.now() });
@@ -216,6 +216,58 @@
     if (r.feedback) { y += 20; text('Note', 'bold 32px ' + F, '#111827', M, 44, W - 2 * M); text(r.feedback, '28px ' + F, '#374151', M, 39, W - 2 * M); }
     return pages;
   }
+  /* ---------- the student's pages as pictures: what Claude sees is exactly what the marks are drawn on ---------- */
+  async function pdfjs() {
+    if (window.pdfjsLib) return window.pdfjsLib;
+    const base = window.EICT_PDFJS_BASE || 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/';
+    await load(base + 'pdf.min.js');
+    if (!window.pdfjsLib) throw new Error('Could not load the PDF reader. Check the internet and try again.');
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.js';
+    return window.pdfjsLib;
+  }
+  /* every page of the files, drawn on canvases W pixels wide (rotation and crop as any PDF viewer shows them) */
+  async function pagesOf(files, W) {
+    const out = [];
+    for (const f of files || []) {
+      if (out.length >= 20) break;
+      if (f.mime === 'application/pdf') {
+        const lib = await pdfjs(), doc = await lib.getDocument({ data: B64(f.data) }).promise;
+        for (let p = 1; p <= doc.numPages && out.length < 20; p++) {
+          const pg = await doc.getPage(p), v1 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: W / v1.width });
+          const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+          const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+          await pg.render({ canvasContext: g, viewport: vp }).promise; out.push(cv);
+        }
+      } else {
+        const im = await new Promise((ok, no) => { const x = new Image(); x.onload = () => ok(x); x.onerror = no; x.src = 'data:' + f.mime + ';base64,' + f.data; });
+        const k = Math.min(1, W / im.naturalWidth), cv = document.createElement('canvas');
+        cv.width = Math.round(im.naturalWidth * k); cv.height = Math.round(im.naturalHeight * k);
+        const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(im, 0, 0, cv.width, cv.height); out.push(cv);
+      }
+    }
+    return out;
+  }
+  /* a copy with a red coordinate grid: Claude reads positions off it (percent of width / height) */
+  function withGrid(src) {
+    const cv = document.createElement('canvas'); cv.width = src.width; cv.height = src.height;
+    const g = cv.getContext('2d'), W = cv.width, H = cv.height, fs = Math.max(12, Math.round(W / 70));
+    g.drawImage(src, 0, 0);
+    for (let i = 5; i < 100; i += 5) {
+      const major = i % 10 === 0; g.strokeStyle = major ? 'rgba(220,0,0,.38)' : 'rgba(220,0,0,.14)'; g.lineWidth = major ? 1.4 : 1;
+      g.beginPath(); g.moveTo(W * i / 100, 0); g.lineTo(W * i / 100, H); g.moveTo(0, H * i / 100); g.lineTo(W, H * i / 100); g.stroke();
+      if (!major) continue;
+      g.font = 'bold ' + fs + 'px Arial,sans-serif'; g.textBaseline = 'top';
+      const lab = (t, x, y) => { const w = g.measureText(t).width + 6; g.fillStyle = 'rgba(255,255,255,.9)'; g.fillRect(x, y, w, fs + 4); g.fillStyle = '#c00000'; g.fillText(t, x + 3, y + 2); };
+      lab(String(i), W * i / 100 - fs * .6, 1); lab(String(i), W * i / 100 - fs * .6, H - fs - 5);         /* x along the top and bottom */
+      lab(String(i), 1, H * i / 100 - fs / 2); lab(String(i), W - fs * 1.6 - 6, H * i / 100 - fs / 2);    /* y down both sides */
+    }
+    return cv;
+  }
+  const jpeg = (cv, q) => cv.toDataURL('image/jpeg', q || .78).split(',')[1];
+  /* the pages to send to Claude: [{data, w, h}] — gridded JPEGs */
+  async function gridPages(files) { return (await pagesOf(files, 1200)).map(cv => ({ data: jpeg(withGrid(cv), .74), w: cv.width, h: cv.height })); }
+  async function sendPages(url) { const r = await call({ action: 'file', url }); if (!r.ok) throw new Error(why(r.error || 'ai')); return gridPages(r.files || []); }
+
   /* ---------- teacher-style marking: red ticks, crosses with the right answer, circled scores, notes ---------- */
   const RED = '#d91c1c', FONT = "'Noto Sans Sinhala','Iskoola Pota','Nirmala UI','Helvetica Neue',Arial,sans-serif", PX = 3;   /* canvas pixels per PDF point */
   /* any text as a picture, so Sinhala prints right: {png, w, h} in points */
@@ -271,13 +323,11 @@
   async function buildMarked(rec, files, meta) {
     meta = meta || {};
     if (((rec.result || {}).marks || []).length) {          /* teacher-style: everything on the student's own pages */
+      /* the pages exactly as Claude saw them (rotation and crop included), so every mark lands where Claude put it */
       const P = await pdfLib(), out = await P.PDFDocument.create(), areas = [];
-      for (const f of files) {
-        if (f.mime === 'application/pdf') { const d = await P.PDFDocument.load(B64(f.data), { ignoreEncryption: true });
-          for (const pg of await out.copyPages(d, d.getPageIndices())) { out.addPage(pg); const sz = pg.getSize(); areas.push({ x: 0, y: 0, w: sz.width, h: sz.height }); } }
-        else { const im = await imgBytes(f.mime, f.data), img = im.png ? await out.embedPng(im.bytes) : await out.embedJpg(im.bytes);
-          const pg = out.addPage([595.28, 841.89]), k = Math.min(595.28 / img.width, 841.89 / img.height), w = img.width * k, h = img.height * k, x = (595.28 - w) / 2, y = (841.89 - h) / 2;
-          pg.drawImage(img, { x, y, width: w, height: h }); areas.push({ x, y, w, h }); }
+      for (const cv of await pagesOf(files, 1500)) {
+        const img = await out.embedJpg(B64(jpeg(cv, .86))), w = 595.28, h = w * cv.height / cv.width, pg = out.addPage([w, h]);
+        pg.drawImage(img, { x: 0, y: 0, width: w, height: h }); areas.push({ x: 0, y: 0, w, h });
       }
       await teacherMarks(P, out, areas, rec, meta);
       return new Blob([await out.save()], { type: 'application/pdf' });
@@ -317,5 +367,5 @@
   }
   async function uploadBlob(kind, meta, blob, name) { return upload(kind, meta, [new File([blob], (name || 'marked') + '.pdf', { type: 'application/pdf' })]); }
 
-  window.EICT_AIM = { jobs, jobDone, sync, marked, buildMarked, uploadBlob, pingText, init, url, call, upload, scheme, saveScheme, settings, start, poll, get, save, totals, panel, why, monthCost, MODELS, css, esc };
+  window.EICT_AIM = { gridPages, sendPages, pagesOf, jobs, jobDone, sync, marked, buildMarked, uploadBlob, pingText, init, url, call, upload, scheme, saveScheme, settings, start, poll, get, save, totals, panel, why, monthCost, MODELS, css, esc };
 })();

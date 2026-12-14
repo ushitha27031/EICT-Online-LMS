@@ -9,7 +9,7 @@
    Claude bumps V, DATE and NOTE with every update.
    ============================================================ */
 (function () {
-  var V = '5.20.1', DATE = '2026-12-14', NOTE = 'Students no longer type MCQ answers on the site: the MCQs are on the paper they send, and Claude marks them from there (Part A marks in the marking scheme), with the MCQ answers listed in the mark summary.';
+  var V = '5.21.0', DATE = '2026-12-14', NOTE = 'AI marking puts each tick and cross in the right place: the student\'s pages go to Claude as pictures with a coordinate grid and a clear page number, and the marked PDF is made from those same pictures, so turned or cropped scans no longer shift the marks.';
   window.EICT_VERSION = V;
   var me = document.currentScript && document.currentScript.src;
   var day = new Date(DATE + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });

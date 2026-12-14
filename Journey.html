@@ -1981,8 +1981,12 @@ function openWeek(i){
 async function autoMark(i){
   try{ if(!FB||!FB.auth.currentUser) return;
     const c=await FB.getDoc(FB.doc(FB.db,'cp','_settings')), u=c.exists()&&c.data().uploadUrl; if(!u) return;
-    const token=await FB.auth.currentUser.getIdToken();
-    fetch(u,{method:'POST',body:JSON.stringify({action:'auto',token,week:i,track:'journey'})}).catch(()=>{});
+    const token=await FB.auth.currentUser.getIdToken(), base={token,week:i,track:'journey'};
+    /* the pages as pictures with a grid, so Claude can point exactly where each tick goes (falls back to the file itself) */
+    let pages=null;
+    try{ const r=await (await fetch(u,{method:'POST',body:JSON.stringify({action:'myfile',...base})})).json();
+      if(r&&r.ok&&r.files&&window.EICT_AIM) pages=await EICT_AIM.gridPages(r.files); else if(r&&r.skipped) return; }catch(e){}
+    fetch(u,{method:'POST',body:JSON.stringify({action:'auto',...base,...(pages?{pages}:{})})}).catch(()=>{});
   }catch(e){}
 }
 /* the marking scheme: sir's rules let a student read it only after they sent
@@ -2140,6 +2144,7 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape'){
 </script>
 <script src="alerts.js"></script>
 <script src="cpresult.js"></script>
+<script src="aimark.js"></script>
 <script src="version.js"></script>
 </body>
 </html>
