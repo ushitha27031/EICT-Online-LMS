@@ -449,6 +449,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <div id="signUp" class="hide">
       <div class="f"><label for="su-n">Full name</label><input id="su-n" autocomplete="name"></div>
       <div class="f"><label for="su-w">WhatsApp number</label><input id="su-w" type="tel" placeholder="07X XXX XXXX"></div>
+      <div class="f"><label for="su-b">Birthday</label><input id="su-b" type="date" min="1960-01-01" max="2020-12-31" autocomplete="bday"></div>
       <div class="f"><label for="su-s">School</label><input id="su-s" placeholder="Your school name">
         <label class="chk" style="margin-top:8px"><input type="checkbox" id="su-pc"> I am a private candidate</label></div>
       <div class="f"><label for="su-track">Which class are you joining?</label>
@@ -969,6 +970,9 @@ function enter(){
   paintShell();
   show(['live','rec','solo'].includes(profile.track)?profile.track:'choose');
   setTimeout(()=>{ paperAlert().catch(()=>{}); },2600);   // after the aperture has opened
+  /* a birthday wish, on the day or the first visit after it */
+  setTimeout(()=>{ if(window.EICT_BDAY&&profile) EICT_BDAY.check({profile,
+    save:y=>FB&&me?FB.updateDoc(FB.doc(FB.db,'students',me.uid),{bdaySeen:y}):null}); },1900);
 }
 function paintShell(){
   $('#barName').textContent = profile.name || 'Student';
@@ -1054,6 +1058,7 @@ $('#doForgot').onclick=()=>sendReset($('#si-e'),$('#forgotMsg'));
 $('#doSignUp').onclick=async()=>{
   const v=id=>$('#su-'+id).value.trim();
   if(!v('n')||!v('w')||!v('e')||!v('p')) return $('#gErr').textContent='Name, WhatsApp, email and password are all needed.';
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(v('b'))) return $('#gErr').textContent='Please give your birthday.';
   const track=$('#su-track')?$('#su-track').value:'live';
   const mode=(track==='solo'&&$('#su-mode'))?$('#su-mode').value:'online';
   if(!v('a')) return $('#gErr').textContent = (track!=='solo'||mode==='online')
@@ -1066,7 +1071,7 @@ $('#doSignUp').onclick=async()=>{
     const c=await FB.createUserWithEmailAndPassword(FB.auth,v('e'),$('#su-p').value);
     const code=await nextStudentCode();
     await FB.setDoc(FB.doc(FB.db,'students',c.user.uid),{
-      code, name:v('n'), whatsapp:v('w'),
+      code, name:v('n'), whatsapp:v('w'), birthday:v('b'),
       school: $('#su-pc').checked ? 'Private candidate' : v('s'),
       address:v('a'), email:v('e'), mode,
       batch:'AL-27-SI', track,
@@ -2134,6 +2139,7 @@ $('#pNext').onclick=()=>{
   else closeAll();
 };
 </script>
+<script src="bday.js"></script>
 <script src="version.js"></script>
 </body>
 </html>

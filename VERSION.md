@@ -16,6 +16,24 @@ feature → `5.2.0`. Rebuilding the whole thing → `6.0.0`.
 
 ---
 
+**5.27.0** (15 Dec 2026) — **Birthdays** and **Income**:
+- **Birthday at sign-up:** the class pages now ask for the birthday when a student joins.
+- **Sir can type it in:** Admin → Students → each card has 🎂 Birthday. The new **🎂 Birthdays** box lists the students
+  with no birthday saved, so you can fill them in quickly.
+- **On the birthday:** when the student opens their class page they see a **Happy birthday** card (with their age) and
+  flowers falling down the page. If the browser allows notifications, they get one too. If they do not come in that
+  day, it shows the **first day they come in after it** ("a little late"), up to 45 days later. It shows once a year;
+  on the birthday itself a few flowers fall on later visits too.
+- **Admin → Students → 🎂 Birthdays:** shows today's and the next two weeks' birthdays. On the day, **📱 Send to phone**
+  sends the wish to their ntfy app, or use **WhatsApp**.
+- **Admin → Income (new page):**
+  - What you have **received**, and what is **still due**.
+  - The split between private classes and live classes.
+  - **Received each month** (hover a month for the details; also shown as a table).
+  - **Each student**: paid and still due.
+  - Filters: all time, this year, this month or last month; private, live or both.
+- **Firestore rules changed:** a student may mark this year's birthday wish as seen. **Publish the rules.**
+
 **5.26.0** (15 Dec 2026) — **Live class fees from the day each student joined**:
 - **Class began on** (per class): English medium from 1 Sep 2026, Sinhala medium from 1 Oct 2026. You can change
   it in the card. There is no fee for months before it.

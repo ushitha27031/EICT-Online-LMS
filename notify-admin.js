@@ -146,6 +146,21 @@
     } catch (e) { return { ok: false, why: e.message }; }
   }
 
+  /* a birthday wish to the student's own phone topic */
+  async function birthday(code, name) {
+    try {
+      if (!(await ready())) return { ok: false, why: 'not signed in' };
+      const q = await F.getDocs(F.query(F.collection(FB.db, 'alerts'), F.where('code', '==', code)));
+      if (q.empty) return { ok: false, why: 'no topic' };
+      const a = q.docs[0].data(), first = String(name || '').trim().split(/\s+/)[0];
+      const r = await publish({ topic: a.topic, title: 'EICT 🎂 Happy birthday' + (first ? ', ' + first : '') + '!',
+        message: 'Wishing you a wonderful year full of happiness, good health and great results. 🎉💐\n— Sir and everyone at EICT',
+        tags: ['birthday'], click: site(B(a.batch).page) });
+      log(null, { kind: 'birthday', code, ok: r.ok, why: r.why || '' });
+      return r;
+    } catch (e) { return { ok: false, why: e.message }; }
+  }
+
   /* ---------- class reminders ---------- */
   async function schedule(force) {
     if (scheduled && !force) return []; scheduled = true;
@@ -342,7 +357,7 @@
     };
   }
 
-  window.EICT_NOTIFY = { mark, undo, schedule, render, publish };
+  window.EICT_NOTIFY = { mark, undo, birthday, schedule, render, publish };
   /* book the coming reminders once sir is signed in */
   (async () => { const fb = await window.FB_READY; if (fb && fb.auth) fb.auth.onAuthStateChanged(u => { if (u) setTimeout(() => schedule().catch(() => {}), 4000); }); })();
 })();

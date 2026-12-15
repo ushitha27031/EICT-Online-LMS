@@ -64,7 +64,7 @@ service cloud.firestore {
       allow read:   if owner() || (request.auth != null && request.auth.uid == uid);
       allow update: if owner() || (request.auth != null && request.auth.uid == uid
                        && request.resource.data.diff(resource.data).affectedKeys()
-                            .hasOnly(['name','whatsapp','school','address','track','watched','progress','lastWatched','shipments','claimedClasses']));
+                            .hasOnly(['name','whatsapp','school','address','track','watched','progress','lastWatched','shipments','claimedClasses','bdaySeen']));
       allow delete: if owner();
       allow list:   if owner();
     }
