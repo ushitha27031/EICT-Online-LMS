@@ -9,7 +9,7 @@
    Claude bumps V, DATE and NOTE with every update.
    ============================================================ */
 (function () {
-  var V = '5.27.3', DATE = '2026-12-26', NOTE = 'Brush the snow off the homepage lettering and portrait with your cursor or finger.';
+  var V = '5.27.4', DATE = '2026-12-26', NOTE = 'Snow settles on the homepage. Watch for Santa and his flying reindeer.';
   window.EICT_VERSION = V;
   var me = document.currentScript && document.currentScript.src;
   var day = new Date(DATE + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
