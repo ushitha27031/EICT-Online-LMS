@@ -1560,8 +1560,156 @@ paint();
     </svg>`;
     document.body.append(snow);
     stage.append(friend);
+    const play=document.createElement('button');
+    play.type='button';
+    play.id='frost-play';
+    play.innerHTML='▶ &nbsp;Build me!';
+    play.setAttribute('aria-label','Build a snowman');
+    play.setAttribute('aria-haspopup','dialog');
+    stage.append(play);
+    const game=document.createElement('dialog');
+    game.id='frost-game';
+    game.setAttribute('aria-labelledby','frost-title');
+    game.innerHTML=`<style>
+      #eict-frost{bottom:36px;cursor:pointer;pointer-events:auto;height:46%}
+      #frost-play{position:absolute;bottom:0;left:0;z-index:4;padding:9px 13px;border-radius:22px;background:#ffdf85;color:#13243e;font:bold 13px system-ui;box-shadow:0 3px 15px #00132a55}
+      #frost-play:hover{background:white}
+      #frost-game{padding:0;margin:auto;width:min(430px,94vw);max-height:94dvh;overflow:auto;overscroll-behavior:contain;border:1px solid #8bcbfa66;border-radius:26px;color:white;background:#0b1931;text-align:center;font:15px/1.4 system-ui;box-shadow:0 20px 80px #03071899}
+      #frost-game::backdrop{background:#020819bc;backdrop-filter:blur(5px)}
+      #frost-game button:focus-visible,#frost-play:focus-visible{outline:3px solid #ffd771;outline-offset:-3px}
+      #frost-game header{padding:22px 44px 12px;position:relative}
+      #frost-game strong{font-size:clamp(19px,5vw,25px);display:block;letter-spacing:-.6px}
+      #frost-game small{font-weight:700;letter-spacing:2px;color:#9bddff;font-size:11px}
+      #frost-game .exit{position:absolute;top:10px;right:9px;width:40px;height:40px;font-size:26px;color:white}
+      #frost-field{display:block;width:100%;padding:0;cursor:grab;touch-action:none;user-select:none;-webkit-tap-highlight-color:transparent}
+      #frost-field:active{cursor:grabbing}
+      #frost-field svg{display:block;width:100%}
+      #frost-game .frost-bottom{padding:15px 16px 20px;color:#deeeff}
+      #frost-game progress{display:block;width:85%;height:9px;accent-color:#ffda73;margin:0 auto 12px}
+      #frost-game .again{border-radius:24px;background:#ffda73;color:#10203a;font-weight:bold;padding:10px 24px;margin-top:10px}
+      #frost-game .ball,#frost-game .wave,#frost-game .star{transform-box:fill-box}
+      #frost-game .ball{transform-origin:center bottom}
+      #frost-game .wave{transform-origin:left bottom}
+      #frost-game .won .wave{animation:eictWave 4s infinite}
+      #frost-game .star{transform-origin:center;animation:eictGlow 1s alternate infinite}
+      #frost-game .landed{animation:eictBuild .45s both!important}
+      #frost-game [hidden]{display:none!important}
+    </style>
+    <header><small>EICT ❄ WINTER BREAK</small><strong id="frost-title">Build a snowman</strong>
+    <button type="button" class="exit" aria-label="Close game">×</button></header>
+    <button type="button" id="frost-field" aria-label="Roll snowball" aria-describedby="frost-tip">
+    <svg viewBox="0 0 400 304" aria-hidden="true">
+      <defs>
+        <linearGradient id="fNight" x2="0" y2="1"><stop stop-color="#0b1931"/><stop offset=".67" stop-color="#427eb0"/><stop offset="1" stop-color="#beeafa"/></linearGradient>
+        <g id="fPine"><path fill="#103552" d="M0 0l-23 50h10l-20 34h14l-24 42h86L19 84h14L13 50h10Z"/><path fill="#c0e6fa" d="M0 0l-19 41 13-7 7 5 9-6 9 8ZM-14 52l-15 26 15-9 9 3ZM-21 87l-18 33 22-15 11 5Z"/></g>
+      </defs>
+      <path fill="url(#fNight)" d="M0 0H400V304H0Z"/>
+      <circle cx="322" cy="57" r="41" fill="#ffedbe" opacity=".08"/><circle cx="322" cy="57" r="26" fill="#fff1c5"/>
+      <path fill="#5280a8" d="M0 170L95 64l89 91 83-61 133 84v70H0Z"/>
+      <path fill="#bde5fa" d="M51 113L95 64l46 47-34-18-8 11-11-14ZM225 125l42-31 37 23-33-7-7 6-7-5Z"/>
+      <path fill="#a8d3ee" d="M0 185Q80 153 196 186T400 160V304H0Z"/>
+      <use href="#fPine" transform="translate(68 103) scale(.68)"/><use href="#fPine" transform="translate(19 58) scale(1.2)"/>
+      <use href="#fPine" transform="translate(338 118) scale(.65)"/><use href="#fPine" transform="translate(388 71) scale(1.1)"/>
+      <path fill="#daefff" d="M0 198Q80 175 194 199T400 183V304H0Z"/>
+      <path fill="#f3fbff" d="M0 212Q70 230 190 213T400 204V304H0Z"/>
+      <g class="flakes"></g>
+      <g class="model" transform="translate(120 31)"></g>
+      <path d="M26 277H374" stroke="#b2d7ef" stroke-width="4" stroke-linecap="round" stroke-dasharray="4 10"/>
+      <ellipse class="shade" cy="278" ry="6" fill="#8dbbdd" opacity=".55"/>
+      <g class="rolling"><circle r="1" fill="url(#gameIce)" stroke="#92bddd" stroke-width=".035"/><path d="M-.68 0Q-.6-.58 0-.66" fill="none" stroke="white" stroke-width=".14" stroke-linecap="round"/><circle cx=".45" cy=".35" r=".09" fill="#94c4e5"/></g>
+    </svg></button>
+    <div class="frost-bottom"><progress max="3" value="0" aria-label="Snowman progress"></progress>
+    <div id="frost-tip" role="status"></div>
+    <button type="button" class="again" hidden>Play again</button></div>`;
+    document.body.append(game);
+    const find=s=>game.querySelector(s);
+    const field=find('#frost-field'), tip=find('#frost-tip'), again=find('.again');
+    const model=find('.model'), ball=find('.rolling'), shade=find('.shade');
+    model.innerHTML=friend.querySelector('svg').innerHTML.replaceAll('eict','game');
+    const parts=[...model.querySelectorAll('.ball,.star')];
+    find('.flakes').innerHTML=Array.from({length:56},()=>'<circle fill="white" opacity=".7" cx="'+Math.random()*400+'" cy="'+Math.random()*188+'" r="'+(.5+Math.random()*1.6)+'"/>').join('');
+    let step,amount,x,angle,pointer,last,landing;
+    function draw(){
+      const r=12+amount*[32,24,19][step];
+      x=Math.max(r+4,Math.min(396-r,x));
+      ball.setAttribute('transform','translate('+x+' '+(277-r)+') scale('+r+') rotate('+angle+')');
+      shade.setAttribute('cx',x);shade.setAttribute('rx',r);
+      find('progress').value=step+amount;
+    }
+    function start(){
+      clearTimeout(landing);
+      pointer=null; landing=null; step=amount=angle=0;x=200;
+      model.classList.remove('won');
+      parts.forEach(p=>{p.style.display='none';p.classList.remove('landed')});
+      ball.style.display=shade.style.display='';
+      again.hidden=true; field.disabled=false;
+      tip.textContent='1 / 3 · Drag left and right or tap to roll the base.';
+      draw();
+    }
+    function finishRoll(){
+      landing=null;
+      step++;
+      parts.forEach((p,i)=>{
+        if(i===step-1 || step===3 && i>=3){
+          p.style.display='';
+          if(i<4)p.classList.add('landed');
+        }
+      });
+      if(step===3){
+        ball.style.display=shade.style.display='none';
+        model.classList.add('won');
+        tip.textContent='You did it! Happy holidays from EICT ☃';
+        again.hidden=false;field.disabled=true;again.focus({preventScroll:true});
+      }else{
+        amount=0;
+        tip.textContent=step===1?'2 / 3 · Roll a smaller ball for the middle.':'3 / 3 · One last roll for the head!';
+        draw();
+      }
+    }
+    function roll(dx){
+      if(step===3||landing)return;
+      amount=Math.min(1,amount+Math.abs(dx)/[420,350,280][step]);
+      angle+=dx*57/(12+amount*25);x+=dx;draw();
+      if(amount<1)return;
+      pointer=null;
+      const height=[172,142,101][step];
+      const r=[44,36,31][step];
+      const pose=(a,b)=>'translate('+a+'px,'+b+'px) scale('+r+')';
+      shade.style.display='none';
+      ball.animate?.([{transform:pose(x,277-r)},{transform:pose((x+200)/2,height-42)},{transform:pose(196,height)}],{duration:380,easing:'ease-in-out',fill:'none'});
+      landing=setTimeout(()=>{finishRoll();if(step<3)shade.style.display=''},380);
+    }
+    field.onpointerdown=e=>{
+      if(!e.isPrimary||e.button!==0||landing)return;
+      field.setPointerCapture(e.pointerId);
+      pointer=e.pointerId;last=e.clientX;
+    };
+    let dragged=false;
+    field.addEventListener('pointerdown',()=>{dragged=false});
+    field.onpointermove=e=>{
+      if(pointer!==e.pointerId)return;
+      const dx=(e.clientX-last)*400/field.clientWidth;
+      if(Math.abs(dx)<2)return;
+      dragged=true;last=e.clientX;roll(dx);
+    };
+    field.onpointerup=field.onpointercancel=()=>{pointer=null};
+    field.onclick=e=>{
+      if(e.detail&&dragged)return;
+      roll(x>=200?-90:90);
+    };
+    again.onclick=()=>{start();field.focus({preventScroll:true})};
+    function openGame(){
+      if(Date.now()>=end||game.open)return;
+      start();game.showModal();field.focus({preventScroll:true});
+    }
+    play.onclick=friend.onclick=openGame;
+    find('.exit').onclick=()=>game.close();
+    game.onclose=()=>{clearTimeout(landing);pointer=null;play.focus({preventScroll:true})};
+
     function check(){
       if (Date.now()<end && !reduced.matches) return;
+      if(game.open)game.close();
+      clearTimeout(landing); game.remove(); play.remove();
       snow.remove(); friend.remove();
       clearTimeout(timer);
       document.removeEventListener('visibilitychange',check);
