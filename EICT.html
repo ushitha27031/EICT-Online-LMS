@@ -1876,7 +1876,7 @@ paint();
     };
     function shower(){
       if(modal.open||document.hidden||Date.now()>=end)return;
-      const lanes=W<660?5:10, n=lanes*3;
+      const lanes=W<660?5:10, n=lanes*4;
       layer.replaceChildren();
       for(let i=0;i<n;i++){
         const btn=document.createElement('button');
@@ -1918,7 +1918,7 @@ paint();
           </g></svg>`;
         btn.onclick=()=>openGift(btn);
         layer.append(btn);
-        const flight=btn.animate([{transform:'translateY(0) rotate(-12deg)'},{transform:'translate(9px,48vh) rotate(15deg)'},{transform:'translateY(calc(100vh + 135px)) rotate(-15deg)'}],{duration:8500+Math.random()*1700,delay:Math.floor(i/lanes)*3500+Math.random()*1700});
+        const flight=btn.animate([{transform:'translateY(0) rotate(-12deg)'},{transform:'translate(9px,48vh) rotate(15deg)'},{transform:'translateY(calc(100vh + 135px)) rotate(-15deg)'}],{duration:7600+Math.random()*1500,delay:Math.floor(i/lanes)*2800+Math.random()*1250});
         flight.onfinish=()=>btn.remove();
         btn.onfocus=()=>{if(btn.matches(':focus-visible'))flight.pause()};btn.onblur=()=>{if(!modal.open)flight.play()};
       }
