@@ -1496,20 +1496,11 @@ paint();
     snow.setAttribute('aria-hidden','true');
     snow.innerHTML=`<style>
       #eict-flurry{position:fixed;inset:0;z-index:8;pointer-events:none;user-select:none;overflow:hidden}
-      #eict-flurry i{position:absolute;top:-24px;border-radius:50%;background:#effaff;box-shadow:0 0 5px #77caff;animation:eictFall linear infinite}
-      @keyframes eictFall{0%{transform:translate(-18px,0)}45%{transform:translate(18px,48vh)}100%{transform:translate(-6px,calc(100vh + 48px))}}
       #eict-flurry .banks{position:absolute;inset:0}
-      #eict-flurry svg{position:absolute;overflow:visible;filter:drop-shadow(0 1px 1px #17396466)}
+      #eict-flurry .banks svg{position:absolute;overflow:visible;filter:drop-shadow(0 1px 1px #17396466)}
       #eict-flurry b{position:absolute;border-radius:50%;background:radial-gradient(circle at 35% 25%,white 23%,#e5f7ff 56%,#98c9ec);box-shadow:0 1px 3px #45799a50}
-      @media(max-width:720px){#eict-flurry i:nth-of-type(n+26){display:none}}
       @media(prefers-reduced-motion:reduce){#eict-flurry{display:none}}
     </style><div class="banks"></div>`;
-    for(let i=0;i<58;i++){
-      const dot=document.createElement('i'), size=1.5+Math.random()*3.5;
-      dot.style.cssText='left:'+Math.random()*100+'%;width:'+size+'px;height:'+size+'px;opacity:'+(size*.125)+';animation-duration:'+(20-size*2.4)+'s;animation-delay:-'+Math.random()*20+'s';
-      snow.append(dot);
-    }
-
     document.body.append(snow);
     const banks=snow.querySelector('.banks'), title=document.getElementById('heroH');
     const photo=document.getElementById('heroPhoto');
@@ -1528,7 +1519,9 @@ paint();
       svg.innerHTML='<path fill="#aed9f4" d="'+ridge+' Q98 26 80 23 Q71 32 63 24 Q44 21 25 25 Q1 27 0 20Z"/><path fill="#f8fdff" d="'+ridge+' Q84 16 71 21 Q48 16 25 21 Q4 23 0 20Z"/>';
       banks.append(svg);
       svg.animate([{opacity:0,transform:'translateY(-4px)'},{opacity:1,transform:'none'}],450);
-      pieces.push({svg,x,y,w,h,reach,gone:false});
+      svg.style.transformOrigin='center bottom';
+      svg.style.transition='transform .3s ease-out';
+      pieces.push({svg,x,y,w,h,reach,depth:h,gone:false});
     }
     function layout(){
       if(!snow.isConnected)return;
@@ -1584,9 +1577,15 @@ paint();
         });
         flake.animate(frames,Math.sqrt(drop/760)*(920+Math.random()*420)).onfinish=()=>flake.remove();
       }
-      const refill=svg.animate([{opacity:0,transform:'scaleY(0)'},{opacity:1,transform:'scaleY(1)'}],{delay:3200,duration:1900,easing:'ease-out'});
-      svg.style.transformOrigin='center bottom';
-      refill.onfinish=()=>{svg.style.opacity='1';p.gone=false};
+      p.depth=0;grow(p);
+      const restore=()=>{
+        if(!svg.isConnected)return;
+        p.depth=Math.min(p.h,p.depth+p.h*.07);
+        grow(p);
+        if(p.depth<p.h)setTimeout(restore,230);
+        else p.gone=false;
+      };
+      setTimeout(restore,2200);
     }
     function brush(e){
       const x=e.clientX+scrollX,y=e.clientY+scrollY;
@@ -1606,11 +1605,222 @@ paint();
     const changes=new MutationObserver(schedule);
     changes.observe(title,{childList:true,subtree:true,characterData:true});
     layoutTimer=setTimeout(()=>{started=true;layout()},1350);
+    // Integrate falling flakes in viewport coordinates. The banks move with the document.
+    const sky=document.createElement('canvas'), pen=sky.getContext('2d');
+    sky.style.cssText='position:absolute;inset:0;width:100%;height:100%';
+    snow.prepend(sky);
+    let W,H,flakes=[],frame,previous=0;
+    function seed(initial=false){
+      const r=.7+Math.random()*1.9;
+      return {x:Math.random()*W,y:initial?Math.random()*H:-6,r,phase:Math.random()*6.28,speed:25+23*r};
+    }
+    function fit(){
+      W=innerWidth; H=innerHeight;
+      const scale=Math.min(devicePixelRatio||1,2);
+      sky.width=W*scale;sky.height=H*scale;pen.scale(scale,scale);
+      flakes=Array.from({length:Math.min(155,Math.max(52,Math.round(W*H/7800)))},()=>seed(true));
+    }
+    function paint(now){
+      const dt=Math.min(.05,(now-previous)/1000);previous=now;
+      pen.clearRect(0,0,W,H);
+      for(let i=0;i<flakes.length;i++){
+        const f=flakes[i],old=f.y;
+        f.x+=dt*(6+15*Math.sin(now*.0012+f.phase));
+        f.y+=dt*f.speed;
+        let hit=false;
+        for(const p of pieces){
+          if(f.x+scrollX<p.x||f.x+scrollX>p.x+p.w)continue;
+          const edge=p.y-scrollY-p.depth-f.r;
+          if(old<=p.y-scrollY && f.y>=edge){
+            hit=true;
+            // Accumulate at the point of contact, including on cleared surfaces.
+            p.depth=Math.min(p.h*1.45,p.depth+.4*f.r);
+            grow(p);
+            pen.beginPath();pen.fillStyle='white';pen.arc(f.x,edge,f.r,0,Math.PI*2);pen.fill();
+            break;
+          }
+        }
+        if(hit||f.y>H+6||f.x>W+8||f.x< -8){flakes[i]=seed();continue}
+        pen.beginPath();pen.fillStyle='rgba(240,249,255,'+(.23+f.r*.23)+')';
+        pen.arc(f.x,f.y,f.r,0,Math.PI*2);pen.fill();
+      }
+      frame=requestAnimationFrame(paint);
+    }
+    function grow(p){
+      p.svg.style.transform='scaleY('+p.depth/p.h+')';
+      p.svg.style.opacity=String(Math.min(1,p.depth/2));
+    }
+    fit();listen(window,'resize',fit);
+    frame=requestAnimationFrame(paint);
+
+    const flight=document.createElement('div');
+    flight.id='eict-sleigh';snow.append(flight);
+    flight.innerHTML=`<svg viewBox="0 0 390 112" width="100%" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="coat26" x2="0" y2="1"><stop stop-color="#ff5853"/><stop offset="1" stop-color="#ab1130"/></linearGradient>
+        <linearGradient id="fur26" x2=".4" y2="1"><stop stop-color="#de9952"/><stop offset="1" stop-color="#713419"/></linearGradient>
+        <g id="deer26">
+          <g stroke="#66351e" fill="none" stroke-width="5" stroke-linecap="round">
+            <path d="M23 53L15 68 0 71M53 52L70 59 78 71"><animateTransform attributeName="transform" type="rotate" values="-12 37 49;14 37 49;-12 37 49" dur=".58s" repeatCount="indefinite"/></path>
+            <path d="M23 53L24 69 13 83M55 52L66 66 59 77"><animateTransform attributeName="transform" type="rotate" values="13 37 49;-12 37 49;13 37 49" dur=".58s" repeatCount="indefinite"/></path>
+          </g>
+          <path d="M20 44Q3 26 5 41L17 52" fill="#fff0d6"/>
+          <path d="M15 47Q23 36 45 43Q56 44 61 25L73 29Q70 60 53 62Q9 68 15 47" fill="url(#fur26)"/>
+          <path d="M66 26Q52 15 54 3M59 19L47 13M63 21L65 9M72 25L77 6M75 15L85 9" fill="none" stroke="#f2ba72" stroke-linecap="round" stroke-width="3"/>
+          <path d="M62 27Q44 16 52 30L65 33" fill="#bb6934"/>
+          <path d="M60 31C58 15 82 15 83 29Q104 29 94 39Q67 49 60 31" fill="url(#fur26)"/>
+          <ellipse cx="86" cy="37" rx="11" ry="6" fill="#ffe2af"/>
+          <circle cx="77" cy="27" r="2.7" fill="#171626"/><circle cx="78" cy="26" r="1" fill="white"/>
+          <circle cx="96" cy="32" r="4.8" fill="#ff3943"/>
+          <path d="M55 36L71 45" stroke="#ce1433" stroke-width="5"/><circle cx="62" cy="44" r="4" fill="#ffda62"/>
+        </g>
+      </defs>
+      <path d="M105 56Q156 104 205 57Q263 98 318 48" fill="none" stroke="#ffdb82" stroke-width="2"/>
+      <use href="#deer26" x="150" y="10"/><use href="#deer26" x="263" y="2"/>
+      <path d="M22 65Q2 33 40 34L27 17 53 24 43 35Q65 36 66 66" fill="#1a8967"/>
+      <path d="M48 66Q52 28 82 41L110 60 98 71" fill="url(#coat26)"/>
+      <path d="M65 23Q57 42 70 49L85 59Q100 47 93 30" fill="white"/>
+      <ellipse cx="81" cy="31" rx="13" ry="10" fill="#ffc998"/>
+      <circle cx="87" cy="29" r="2"/><circle cx="94" cy="34" r="4" fill="#ef805e"/>
+      <path d="M61 23Q62 1 91 22L92 26 61 26 51 22 43 30Q40 8 61 23" fill="url(#coat26)"/>
+      <path d="M63 24L92 24" stroke="white" stroke-width="7" stroke-linecap="round"/><circle cx="43" cy="29" r="5" fill="white"/>
+      <path d="M72 54L95 63 111 49" stroke="#ee2935" stroke-width="12" fill="none" stroke-linecap="round"/><circle cx="110" cy="49" r="7" fill="white"/>
+      <path d="M36 82L42 97M102 82L97 97M17 98H115Q133 98 135 87" fill="none" stroke="#ffd172" stroke-width="4" stroke-linecap="round"/>
+      <path d="M8 49Q51 66 112 64Q137 66 126 51Q119 47 118 55Q117 62 132 59Q130 89 97 88H39Q19 86 8 49Z" fill="url(#coat26)" stroke="#ffda79" stroke-width="3"/>
+      <path fill="#ffe4a4" d="M63 65L66 73 75 73 68 78 70 85 63 81 56 85 58 78 51 73 60 73Z"/>
+    </svg>`;
+    const layer=document.createElement('div');
+    layer.id='winter-presents';
+    const modal=document.createElement('dialog');
+    modal.id='winter-prize';
+    modal.setAttribute('aria-labelledby','winter-result');
+    modal.innerHTML=`<style>
+      #eict-sleigh{position:absolute;left:0;top:4%;width:clamp(205px,27vw,360px);transform:translateX(-110%);filter:drop-shadow(0 3px 6px #00173070)}
+      #winter-presents{position:fixed;inset:0;z-index:12;pointer-events:none;overflow:hidden}
+      #winter-presents button{position:absolute;top:-55px;width:46px;height:48px;pointer-events:auto;touch-action:manipulation;padding:0;filter:drop-shadow(0 2px 4px #08133766)}
+      #winter-presents button svg{width:100%;height:100%;transition:scale .16s}
+      #winter-presents button:hover svg{scale:1.18}
+      #winter-prize{margin:auto;padding:25px;width:min(365px,92vw);border-radius:23px;background:linear-gradient(155deg,#163653,#081529);color:white;text-align:center;border:1px solid #81c9eb88;box-shadow:0 25px 80px #0006;font:15px/1.5 system-ui}
+      #winter-prize::backdrop{background:#040f2288;backdrop-filter:blur(4px)}
+      #winter-prize button{background:#ffd57a;color:#142037;border-radius:22px;padding:10px 20px;font-weight:700;margin-top:12px}
+      #winter-prize button:last-child{background:none;color:white}
+      #winter-prize strong{display:block;font-size:23px;margin:5px 0}
+      #winter-prize input{width:100%;padding:12px;margin-top:9px;background:#081225;border:1px solid #85a2bc;border-radius:10px;color:white;font:16px system-ui}
+      #winter-prize [hidden]{display:none!important}
+      #winter-prize p{margin:4px auto;color:#d8e9ff}
+    </style>
+    <span style="font-size:40px">🎁</span><strong id="winter-result" role="status"></strong><p></p>
+    <form hidden><input type="email" aria-label="Student email" placeholder="Student email" autocomplete="username" required>
+    <input type="password" aria-label="Password" placeholder="Password" autocomplete="current-password" required>
+    <button type="submit">Claim coins</button></form><button type="button">Close</button>`;
+    document.body.append(layer,modal);
+    const heading=modal.querySelector('strong'),note=modal.querySelector('p'),form=modal.querySelector('form');
+    const close=modal.querySelector('[type=button]'),submit=form.querySelector('button');
+    const [email,password]=form.querySelectorAll('input');
+    let client,prize,busy=false,trip,nextTrip,offlineUntil=0;
+    async function connect(){
+      if(client)return client;
+      const root='https://www.gstatic.com/firebasejs/11.0.2/firebase-';
+      const [A,F,U]=await Promise.all(['app','functions','auth'].map(k=>import(root+k+'.js')));
+      const app=A.getApps().find(a=>a.name==='winter26')||A.initializeApp(window.FIREBASE_CONFIG,'winter26');
+      const auth=U.initializeAuth(app,{persistence:U.inMemoryPersistence});
+      const call=F.httpsCallable(F.getFunctions(app,'us-central1'),'winterGift2026',{timeout:9000});
+      return client={auth,U,call};
+    }
+    function drawGift(){
+      heading.textContent='You found '+prize.coins+' coins!';
+      note.textContent='Use your EICT student account within 10 minutes. Two wins per student.';
+      form.hidden=false;
+    }
+    async function openGift(btn){
+      if(busy||modal.open||Date.now()>=end)return;
+      btn.remove();layer.replaceChildren();
+      form.hidden=true;heading.textContent='Opening your gift…';note.textContent='';
+      modal.showModal();
+      if(prize&&prize.expires>Date.now()){drawGift();return}
+      prize=null;
+      busy=true;
+      try{
+        if(offlineUntil>Date.now())throw Error('offline');
+        const api=await connect();
+        const {data}=await api.call({action:'open'});
+        if(data.coins>0){prize=data;drawGift()}
+        else{heading.textContent='Empty gift · 0 coins';note.textContent='Try another gift on Santa’s next trip!'}
+      }catch{
+        offlineUntil=Date.now()+60000;
+        heading.textContent='Happy holidays!';
+        note.textContent='Coin rewards are offline. No win has been used.';
+      }finally{busy=false}
+    }
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      if(!prize||busy)return;
+      busy=true;submit.disabled=close.disabled=true;
+      note.textContent='Checking your student account…';
+      try{
+        const api=await connect();
+        await api.U.signInWithEmailAndPassword(api.auth,email.value.trim(),password.value);
+        password.value='';
+        const {data}=await api.call({action:'claim',ticket:prize.ticket});
+        heading.textContent='+'+data.coins+' coins credited';
+        note.textContent='Added to your EICT balance. Win '+data.wins+' of 2.';
+        form.hidden=true;prize=null;
+      }catch(err){
+        const messages={'functions/permission-denied':'A registered EICT student account is required.',
+          'functions/resource-exhausted':'You have already won twice.',
+          'functions/already-exists':'This gift has been claimed.',
+          'functions/deadline-exceeded':'This gift timed out. Please try again.',
+          'functions/failed-precondition':'The event has ended.'};
+        note.textContent=messages[err.code]||(err.code?.startsWith('auth/')?'Sign-in failed. Check your account and try again.':'Could not confirm your claim. Retry this gift.');
+        if(['functions/resource-exhausted','functions/already-exists','functions/failed-precondition'].includes(err.code)){form.hidden=true;prize=null}
+      }finally{
+        password.value='';
+        if(client)await client.U.signOut(client.auth).catch(()=>{});
+        busy=false;submit.disabled=close.disabled=false;
+      }
+    };
+    close.onclick=()=>modal.close();
+    modal.oncancel=e=>{if(submit.disabled)e.preventDefault()};
+    modal.onclose=()=>form.reset();
+    function shower(){
+      if(modal.open||document.hidden||Date.now()>=end)return;
+      const n=W<660?4:7;
+      for(let i=0;i<n;i++){
+        const btn=document.createElement('button');
+        const color=['#e62a48','#12987c','#7353d9','#2374d8'][i%4];
+        btn.type='button';btn.setAttribute('aria-label','Open holiday gift');
+        btn.style.left=((i+.18+Math.random()*.64)/n*(W-50))+'px';
+        btn.innerHTML=`<svg viewBox="0 0 48 48" aria-hidden="true">
+          <path d="M24 16C1 13 14 -4 24 16C34 -4 47 13 24 16" fill="none" stroke="#ffda70" stroke-width="4"/>
+          <rect x="7" y="17" width="34" height="25" rx="4" fill="${color}"/>
+          <path d="M7 21H41V25H7Z" fill="#0003"/>
+          <rect x="4" y="13" width="40" height="9" rx="3" fill="${color}"/>
+          <path fill="#ffdb74" d="M20 13h8v29h-8z"/><path fill="#ffffff55" d="M7 14h33v2H7z"/></svg>`;
+        btn.onclick=()=>openGift(btn);
+        layer.append(btn);
+        const flight=btn.animate([{transform:'translateY(0) rotate(-12deg)'},{transform:'translate(9px,48vh) rotate(15deg)'},{transform:'translateY(calc(100vh + 110px)) rotate(-15deg)'}],{duration:4200+Math.random()*1100,delay:i*125});
+        flight.onfinish=()=>btn.remove();
+        btn.onfocus=()=>{if(btn.matches(':focus-visible'))flight.pause()};btn.onblur=()=>flight.play();
+      }
+    }
+    function fly(){
+      if(!snow.isConnected||Date.now()>=end)return;
+      nextTrip=setTimeout(fly,5000+Math.random()*5000);
+      if(document.hidden||modal.open||document.querySelector('.ov.open'))return;
+      const width=flight.offsetWidth;
+      flight.style.top=(3+Math.random()*10)+'%';
+      trip=flight.animate(Array.from({length:25},(_,i)=>({
+        transform:'translate('+(-width+(W+width)*i/24)+'px,'+Math.sin(i*.56)*13+'px) rotate('+Math.cos(i*.56)*3+'deg)'
+      })),{duration:4000,easing:'linear'});
+      trip.onfinish=shower;
+    }
+    nextTrip=setTimeout(fly,5100);
     function check(){
       if(Date.now()<end && !reduced.matches)return;
       events.abort();changes.disconnect();resize.disconnect();
       clearTimeout(layoutTimer);clearTimeout(timer);
-      snow.remove();
+      cancelAnimationFrame(frame);clearTimeout(nextTrip);trip?.cancel();
+      modal.close();modal.remove();layer.remove();snow.remove();
     }
     const timer=setTimeout(check,Math.max(0,end-Date.now()));
     listen(document,'visibilitychange',check);
