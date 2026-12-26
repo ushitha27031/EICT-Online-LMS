@@ -1721,11 +1721,46 @@ paint();
     async function connect(){
       if(client)return client;
       const root='https://www.gstatic.com/firebasejs/11.0.2/firebase-';
-      const [A,F,U]=await Promise.all(['app','functions','auth'].map(k=>import(root+k+'.js')));
+      const [A,F,U]=await Promise.all(['app','firestore','auth'].map(k=>import(root+k+'.js')));
       const app=A.getApps().find(a=>a.name==='winter26')||A.initializeApp(window.FIREBASE_CONFIG,'winter26');
       const auth=U.initializeAuth(app,{persistence:U.inMemoryPersistence});
-      const call=F.httpsCallable(F.getFunctions(app,'us-central1'),'winterGift2026',{timeout:9000});
-      return client={auth,U,call};
+      const db=F.getFirestore(app);
+      const fail=reason=>{throw Object.assign(new Error(reason),{code:'winter/'+reason})};
+      const amount=t=>t%50===17?1+Math.floor(t/50)%100:0;
+      async function open(){
+        const ticket=crypto.randomUUID().replaceAll('-','');
+        const ref=F.doc(db,'winterDraws26',ticket);
+        await F.setDoc(ref,{at:F.serverTimestamp()});
+        const snap=await F.getDocFromServer(ref);
+        const t=Math.floor(snap.get('at').toMillis());
+        return {ticket,coins:amount(t),expires:Math.min(end,t+600000)};
+      }
+      async function claim(ticket){
+        const uid=auth.currentUser.uid;
+        return F.runTransaction(db,async tx=>{
+          const student=await tx.get(F.doc(db,'students',uid));
+          const code=student.data()?.code;
+          if(typeof code!=='string'||!code||code.includes('/'))fail('permission-denied');
+          const mark=F.doc(db,'marks',code), receipt=F.doc(db,'winterClaims26',uid);
+          const draw=F.doc(db,'winterDraws26',ticket);
+          const [record,log,box]=await Promise.all([tx.get(mark),tx.get(receipt),tx.get(draw)]);
+          const wins=log.data()?.count||0, count=record.data()?.winter26||0;
+          if(!box.exists())fail('deadline-exceeded');
+          const t=Math.floor(box.get('at').toMillis()),coins=amount(t);
+          if(box.get('used')){
+            if(log.data()?.id===ticket)return {coins,wins};
+            fail('already-exists');
+          }
+          if(wins>=2||count>=2)fail('resource-exhausted');
+          if(!coins||Date.now()>=Math.min(t+600000,end))fail('deadline-exceeded');
+          if(wins!==count)fail('permission-denied');
+          tx.update(draw,{used:true});
+          tx.set(receipt,{count:wins+1,code,id:ticket});
+          tx.set(mark,{bonus:F.increment(coins),winter26:count+1},{merge:true});
+          return {coins,wins:wins+1};
+        });
+      }
+      return client={auth,U,open,claim};
     }
     function drawGift(){
       heading.textContent='You found '+prize.coins+' coins!';
@@ -1740,18 +1775,18 @@ paint();
       modal.showModal();
       if(prize&&prize.expires>Date.now()){drawGift();return}
       prize=null;
-      busy=true;
+      busy=true;close.disabled=true;
       try{
         if(offlineUntil>Date.now())throw Error('offline');
         const api=await connect();
-        const {data}=await api.call({action:'open'});
+        const data=await Promise.race([api.open(),new Promise((_,reject)=>setTimeout(()=>reject(Error('timeout')),12000))]);
         if(data.coins>0){prize=data;drawGift()}
-        else{heading.textContent='Empty gift · 0 coins';note.textContent='Try another gift on Santa’s next trip!'}
+        else{heading.textContent='Empty gift · 0 coins';note.textContent='Close this gift and catch another!'}
       }catch{
         offlineUntil=Date.now()+60000;
         heading.textContent='Happy holidays!';
         note.textContent='Coin rewards are offline. No win has been used.';
-      }finally{busy=false}
+      }finally{busy=false;close.disabled=false}
     }
     form.onsubmit=async e=>{
       e.preventDefault();
@@ -1762,18 +1797,18 @@ paint();
         const api=await connect();
         await api.U.signInWithEmailAndPassword(api.auth,email.value.trim(),password.value);
         password.value='';
-        const {data}=await api.call({action:'claim',ticket:prize.ticket});
+        const data=await api.claim(prize.ticket);
         heading.textContent='+'+data.coins+' coins credited';
-        note.textContent='Added to your EICT balance. Win '+data.wins+' of 2.';
+        note.textContent='Added to your EICT Journey coins. Win '+data.wins+' of 2.';
         form.hidden=true;prize=null;
       }catch(err){
-        const messages={'functions/permission-denied':'A registered EICT student account is required.',
-          'functions/resource-exhausted':'You have already won twice.',
-          'functions/already-exists':'This gift has been claimed.',
-          'functions/deadline-exceeded':'This gift timed out. Please try again.',
-          'functions/failed-precondition':'The event has ended.'};
+        const messages={'permission-denied':'This account could not claim the gift. Check your EICT student details.', 'winter/permission-denied':'A registered EICT student account is required.',
+          'winter/resource-exhausted':'You have already won twice.',
+          'winter/already-exists':'This gift has been claimed.',
+          'winter/deadline-exceeded':'This gift timed out. Please try again.',
+          'winter/failed-precondition':'The event has ended.'};
         note.textContent=messages[err.code]||(err.code?.startsWith('auth/')?'Sign-in failed. Check your account and try again.':'Could not confirm your claim. Retry this gift.');
-        if(['functions/resource-exhausted','functions/already-exists','functions/failed-precondition'].includes(err.code)){form.hidden=true;prize=null}
+        if(['winter/resource-exhausted','winter/already-exists','winter/failed-precondition'].includes(err.code)){form.hidden=true;prize=null}
       }finally{
         password.value='';
         if(client)await client.U.signOut(client.auth).catch(()=>{});
@@ -1781,7 +1816,7 @@ paint();
       }
     };
     close.onclick=()=>modal.close();
-    modal.oncancel=e=>{if(submit.disabled)e.preventDefault()};
+    modal.oncancel=e=>{if(busy)e.preventDefault()};
     modal.onclose=()=>{
       form.reset();
       layer.getAnimations({subtree:true}).forEach(a=>a.play());
