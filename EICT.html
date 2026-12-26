@@ -1707,16 +1707,18 @@ paint();
       #winter-prize strong{display:block;font-size:23px;margin:5px 0}
       #winter-prize input{width:100%;padding:12px;margin-top:9px;background:#081225;border:1px solid #85a2bc;border-radius:10px;color:white;font:16px system-ui}
       #winter-prize [hidden]{display:none!important}
+      #winter-prize .reload-chat{display:block;background:#89f1be;color:#063425;padding:11px 15px;margin:16px auto 0;border-radius:24px;font-weight:750;text-decoration:none}
       #winter-prize p{margin:4px auto;color:#d8e9ff}
     </style>
     <span style="font-size:40px">🎁</span><strong id="winter-result" role="status"></strong><p></p>
     <form hidden><input type="email" aria-label="Student email" placeholder="Student email" autocomplete="username" required>
     <input type="password" aria-label="Password" placeholder="Password" autocomplete="current-password" required>
-    <button type="submit">Claim coins</button></form><button type="button">Close</button>`;
+    <button type="submit">Claim coins</button></form><a hidden class="reload-chat" target="_blank" rel="noopener noreferrer">Open WhatsApp</a><button type="button">Close</button>`;
     document.body.append(layer,modal);
     const heading=modal.querySelector('strong'),note=modal.querySelector('p'),form=modal.querySelector('form');
     const close=modal.querySelector('[type=button]'),submit=form.querySelector('button');
     const [email,password]=form.querySelectorAll('input');
+    const reloadChat=modal.querySelector('.reload-chat');
     let client,prize,busy=false,trip,nextTrip,offlineUntil=0;
     async function connect(){
       if(client)return client;
@@ -1800,7 +1802,7 @@ paint();
       submit.textContent=prize.amount?'Reserve reload':'Claim coins';
       if(prize.amount){
         heading.textContent='Rs. '+prize.amount+' mobile reload';
-        note.textContent='Sign in within 10 minutes to reserve this gift while available. One reload per student. Your teacher will contact you via your registered WhatsApp number.';
+        note.textContent='Sign in within 10 minutes to reserve your reload. Then take a screenshot of the confirmation and WhatsApp it to Samudaya Sir at 071 978 0807. One reload per student.';
         form.hidden=false;
         return;
       }
@@ -1810,6 +1812,8 @@ paint();
     }
     async function openGift(btn){
       if(busy||modal.open||Date.now()>=end)return;
+      reloadChat.hidden=true;
+      reloadChat.removeAttribute('href');
       btn.remove();
       layer.getAnimations({subtree:true}).forEach(a=>a.pause());
       form.hidden=true;heading.textContent='Opening your gift…';note.textContent='';
@@ -1841,7 +1845,9 @@ paint();
         if(prize.amount){
           const data=await api.reserve(prize.ticket);
           heading.textContent='Rs. '+data.amount+' reload reserved!';
-          note.textContent='Your teacher will arrange the reload via your registered WhatsApp number. Your two coin wins are separate.';
+          note.textContent='📸 Take a screenshot of this confirmation showing the amount. Open WhatsApp, attach the screenshot and send it to Samudaya Sir at 071 978 0807.';
+          reloadChat.href='https://wa.me/94719780807?text='+encodeURIComponent('Hi Sir, I reserved a Rs. '+data.amount+' EICT reload. Here is my confirmation screenshot.');
+          reloadChat.hidden=false;
           form.hidden=true;prize=null;return;
         }
         const data=await api.claim(prize.ticket);
