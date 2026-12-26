@@ -162,6 +162,64 @@ service cloud.firestore {
 
     // Weekly marks. A student reads their own; only you can write them,
     // so nobody can award themselves an A.
+    // EICT winter 2026. The server fixes the draw time. No client-provided prize.
+    function snowOpen() {
+      return request.time.toMillis() < 1798551000000;
+    }
+    function snowPlayer(code) {
+      return snowOpen() && request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'password'
+        && meDoc().code == code && code is string && code.size() > 0
+        && meDoc().email.lower() == request.auth.token.email.lower()
+        && meDoc().get('blocked', false) != true && meDoc().get('disabled', false) != true
+        && !(meDoc().get('status', '') in ['suspended','blocked','pending']);
+    }
+    function snowReceipt() {
+      return /databases/$(database)/documents/winterClaims26/$(request.auth.uid);
+    }
+    function snowUsed(id) {
+      let path = /databases/$(database)/documents/winterDraws26/$(id);
+      let stamp = get(path).data.at;
+      let t = stamp.toMillis();
+      return id is string && id.matches('^[a-f0-9]{32}$')
+        && !('used' in get(path).data) && getAfter(path).data.used == true
+        && request.time < stamp + duration.value(10, 'm')
+        && t % 50 == 17;
+    }
+    function snowAward(code, old) {
+      let receipt = getAfter(snowReceipt()).data;
+      let t = get(/databases/$(database)/documents/winterDraws26/$(receipt.id)).data.at.toMillis();
+      let prize = 1 + (int(t / 50) % 100);
+      let now = request.resource.data;
+      return snowUsed(receipt.id) && receipt.code == code
+        && now.diff(old).affectedKeys().hasOnly(['bonus','winter26'])
+        && now.winter26 == old.get('winter26', 0) + 1 && now.winter26 <= 2
+        && now.bonus == old.get('bonus', 0) + prize;
+    }
+    match /winterDraws26/{id} {
+      allow create: if snowOpen() && id.matches('^[a-f0-9]{32}$')
+        && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time;
+      allow get: if snowOpen() && id.matches('^[a-f0-9]{32}$');
+      allow update: if snowOpen() && request.auth != null
+        && !('used' in resource.data) && request.resource.data.used == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used'])
+        && getAfter(snowReceipt()).data.id == id
+        && (!exists(snowReceipt()) || get(snowReceipt()).data.id != id);
+    }
+    match /winterClaims26/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && snowPlayer(request.resource.data.code)
+        && request.resource.data.keys().hasOnly(['count','id','code'])
+        && request.resource.data.count == (resource == null ? 1 : resource.data.count + 1)
+        && request.resource.data.count <= 2
+        && snowUsed(request.resource.data.id)
+        && getAfter(/databases/$(database)/documents/marks/$(request.resource.data.code)).data.winter26
+           == request.resource.data.count;
+    }
+    match /marks/{code} {
+      allow create, update: if snowPlayer(code) && snowAward(code, resource == null ? {} : resource.data);
+    }
     match /marks/{code} {
       allow read: if true;
       allow write: if owner();
