@@ -9,7 +9,7 @@
    Claude bumps V, DATE and NOTE with every update.
    ============================================================ */
 (function () {
-  var V = '5.27.5', DATE = '2026-12-26', NOTE = 'Santa returns every minute. Catch gifts and claim up to two wins with your EICT student login.';
+  var V = '5.27.6', DATE = '2026-12-26', NOTE = 'Holiday gifts include Journey coins and nine limited mobile reloads.';
   window.EICT_VERSION = V;
   var me = document.currentScript && document.currentScript.src;
   var day = new Date(DATE + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
