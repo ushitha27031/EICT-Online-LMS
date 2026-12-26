@@ -1734,7 +1734,8 @@ paint();
     }
     async function openGift(btn){
       if(busy||modal.open||Date.now()>=end)return;
-      btn.remove();layer.replaceChildren();
+      btn.remove();
+      layer.getAnimations({subtree:true}).forEach(a=>a.pause());
       form.hidden=true;heading.textContent='Opening your gift…';note.textContent='';
       modal.showModal();
       if(prize&&prize.expires>Date.now()){drawGift();return}
@@ -1781,15 +1782,19 @@ paint();
     };
     close.onclick=()=>modal.close();
     modal.oncancel=e=>{if(submit.disabled)e.preventDefault()};
-    modal.onclose=()=>form.reset();
+    modal.onclose=()=>{
+      form.reset();
+      layer.getAnimations({subtree:true}).forEach(a=>a.play());
+    };
     function shower(){
       if(modal.open||document.hidden||Date.now()>=end)return;
-      const n=W<660?4:7;
+      const lanes=W<660?5:10, n=lanes*3;
+      layer.replaceChildren();
       for(let i=0;i<n;i++){
         const btn=document.createElement('button');
         const color=['#e62a48','#12987c','#7353d9','#2374d8'][i%4];
         btn.type='button';btn.setAttribute('aria-label','Open holiday gift');
-        btn.style.left=((i+.18+Math.random()*.64)/n*(W-50))+'px';
+        btn.style.left=((i%lanes+.22+Math.random()*.56)/lanes*(W-48))+'px';
         btn.innerHTML=`<svg viewBox="0 0 48 48" aria-hidden="true">
           <path d="M24 16C1 13 14 -4 24 16C34 -4 47 13 24 16" fill="none" stroke="#ffda70" stroke-width="4"/>
           <rect x="7" y="17" width="34" height="25" rx="4" fill="${color}"/>
@@ -1798,23 +1803,23 @@ paint();
           <path fill="#ffdb74" d="M20 13h8v29h-8z"/><path fill="#ffffff55" d="M7 14h33v2H7z"/></svg>`;
         btn.onclick=()=>openGift(btn);
         layer.append(btn);
-        const flight=btn.animate([{transform:'translateY(0) rotate(-12deg)'},{transform:'translate(9px,48vh) rotate(15deg)'},{transform:'translateY(calc(100vh + 110px)) rotate(-15deg)'}],{duration:4200+Math.random()*1100,delay:i*125});
+        const flight=btn.animate([{transform:'translateY(0) rotate(-12deg)'},{transform:'translate(9px,48vh) rotate(15deg)'},{transform:'translateY(calc(100vh + 110px)) rotate(-15deg)'}],{duration:8500+Math.random()*1700,delay:Math.floor(i/lanes)*3500+Math.random()*1700});
         flight.onfinish=()=>btn.remove();
-        btn.onfocus=()=>{if(btn.matches(':focus-visible'))flight.pause()};btn.onblur=()=>flight.play();
+        btn.onfocus=()=>{if(btn.matches(':focus-visible'))flight.pause()};btn.onblur=()=>{if(!modal.open)flight.play()};
       }
     }
     function fly(){
       if(!snow.isConnected||Date.now()>=end)return;
-      nextTrip=setTimeout(fly,5000+Math.random()*5000);
+      nextTrip=setTimeout(fly,60000);
       if(document.hidden||modal.open||document.querySelector('.ov.open'))return;
       const width=flight.offsetWidth;
       flight.style.top=(3+Math.random()*10)+'%';
       trip=flight.animate(Array.from({length:25},(_,i)=>({
         transform:'translate('+(-width+(W+width)*i/24)+'px,'+Math.sin(i*.56)*13+'px) rotate('+Math.cos(i*.56)*3+'deg)'
-      })),{duration:4000,easing:'linear'});
+      })),{duration:8700,easing:'linear'});
       trip.onfinish=shower;
     }
-    nextTrip=setTimeout(fly,5100);
+    nextTrip=setTimeout(fly,6500);
     function check(){
       if(Date.now()<end && !reduced.matches)return;
       events.abort();changes.disconnect();resize.disconnect();
