@@ -1727,13 +1727,47 @@ paint();
       const db=F.getFirestore(app);
       const fail=reason=>{throw Object.assign(new Error(reason),{code:'winter/'+reason})};
       const amount=t=>t%50===17?1+Math.floor(t/50)%100:0;
+      function reloadTier(t){
+        const n=Math.floor(t/100)%9;
+        return {slot:String(n),amount:n<6?50:n<8?100:200};
+      }
       async function open(){
         const ticket=crypto.randomUUID().replaceAll('-','');
         const ref=F.doc(db,'winterDraws26',ticket);
         await F.setDoc(ref,{at:F.serverTimestamp()});
         const snap=await F.getDocFromServer(ref);
         const t=Math.floor(snap.get('at').toMillis());
-        return {ticket,coins:amount(t),expires:Math.min(end,t+600000)};
+        const result={ticket,coins:amount(t),expires:Math.min(end,t+600000)};
+        if(t%100===63){
+          const tier=reloadTier(t);
+          const slot=await F.getDocFromServer(F.doc(db,'winterSlots26',tier.slot));
+          if(!slot.exists()) Object.assign(result,tier);
+        }
+        return result;
+      }
+      async function reserve(ticket){
+        const uid=auth.currentUser.uid;
+        return F.runTransaction(db,async tx=>{
+          const win=F.doc(db,'winterReload26',uid), draw=F.doc(db,'winterDraws26',ticket);
+          const [prev,student,box]=await Promise.all([tx.get(win),tx.get(F.doc(db,'students',uid)),tx.get(draw)]);
+          if(prev.exists()){
+            if(prev.get('id')===ticket)return {amount:prev.get('amount')};
+            fail('reload-limit');
+          }
+          const code=student.data()?.code;
+          if(typeof code!=='string'||!code||code.includes('/'))fail('permission-denied');
+          if(!box.exists()||box.get('used'))fail('already-exists');
+          const t=Math.floor(box.get('at').toMillis());
+          if(t%100!==63||Date.now()>=Math.min(end,t+600000))fail('deadline-exceeded');
+          const {amount,slot}=reloadTier(t);
+          const place=F.doc(db,'winterSlots26',slot);
+          if((await tx.get(place)).exists())fail('taken');
+          tx.set(place,{taken:true});
+          tx.set(F.doc(db,'winterReloadCodes26',code),{taken:true});
+          tx.update(draw,{used:true});
+          tx.set(win,{id:ticket,slot,amount,code,at:F.serverTimestamp(),status:'pending'});
+          return {amount};
+        });
       }
       async function claim(ticket){
         const uid=auth.currentUser.uid;
@@ -1760,9 +1794,16 @@ paint();
           return {coins,wins:wins+1};
         });
       }
-      return client={auth,U,open,claim};
+      return client={auth,U,open,claim,reserve};
     }
     function drawGift(){
+      submit.textContent=prize.amount?'Reserve reload':'Claim coins';
+      if(prize.amount){
+        heading.textContent='Rs. '+prize.amount+' mobile reload';
+        note.textContent='Sign in within 10 minutes to reserve this gift while available. One reload per student. Your teacher will contact you via your registered WhatsApp number.';
+        form.hidden=false;
+        return;
+      }
       heading.textContent='You found '+prize.coins+' coins!';
       note.textContent='Use your EICT student account within 10 minutes. Two wins per student.';
       form.hidden=false;
@@ -1780,12 +1821,12 @@ paint();
         if(offlineUntil>Date.now())throw Error('offline');
         const api=await connect();
         const data=await Promise.race([api.open(),new Promise((_,reject)=>setTimeout(()=>reject(Error('timeout')),12000))]);
-        if(data.coins>0){prize=data;drawGift()}
+        if(data.amount||data.coins>0){prize=data;drawGift()}
         else{heading.textContent='Empty gift · 0 coins';note.textContent='Close this gift and catch another!'}
       }catch{
         offlineUntil=Date.now()+60000;
         heading.textContent='Happy holidays!';
-        note.textContent='Coin rewards are offline. No win has been used.';
+        note.textContent='Gifts are offline. No win has been used.';
       }finally{busy=false;close.disabled=false}
     }
     form.onsubmit=async e=>{
@@ -1797,18 +1838,24 @@ paint();
         const api=await connect();
         await api.U.signInWithEmailAndPassword(api.auth,email.value.trim(),password.value);
         password.value='';
+        if(prize.amount){
+          const data=await api.reserve(prize.ticket);
+          heading.textContent='Rs. '+data.amount+' reload reserved!';
+          note.textContent='Your teacher will arrange the reload via your registered WhatsApp number. Your two coin wins are separate.';
+          form.hidden=true;prize=null;return;
+        }
         const data=await api.claim(prize.ticket);
         heading.textContent='+'+data.coins+' coins credited';
         note.textContent='Added to your EICT Journey coins. Win '+data.wins+' of 2.';
         form.hidden=true;prize=null;
       }catch(err){
-        const messages={'permission-denied':'This account could not claim the gift. Check your EICT student details.', 'winter/permission-denied':'A registered EICT student account is required.',
-          'winter/resource-exhausted':'You have already won twice.',
+        const messages={'winter/reload-limit':'You already reserved a reload. You can still collect coin gifts.', 'winter/taken':'Another student reserved this reload first. Try another gift.', 'permission-denied':'This account could not claim the gift. Check your EICT student details.', 'winter/permission-denied':'A registered EICT student account is required.',
+          'winter/resource-exhausted':'You have already won coins twice. Reload gifts are separate.',
           'winter/already-exists':'This gift has been claimed.',
           'winter/deadline-exceeded':'This gift timed out. Please try again.',
           'winter/failed-precondition':'The event has ended.'};
         note.textContent=messages[err.code]||(err.code?.startsWith('auth/')?'Sign-in failed. Check your account and try again.':'Could not confirm your claim. Retry this gift.');
-        if(['winter/resource-exhausted','winter/already-exists','winter/failed-precondition'].includes(err.code)){form.hidden=true;prize=null}
+        if(['winter/taken','winter/reload-limit','winter/deadline-exceeded','winter/resource-exhausted','winter/already-exists','winter/failed-precondition'].includes(err.code)){form.hidden=true;prize=null}
       }finally{
         password.value='';
         if(client)await client.U.signOut(client.auth).catch(()=>{});
