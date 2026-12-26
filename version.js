@@ -9,7 +9,7 @@
    Claude bumps V, DATE and NOTE with every update.
    ============================================================ */
 (function () {
-  var V = '5.27.0', DATE = '2026-12-15', NOTE = 'Birthdays: students give their birthday when they sign up (sir can type it for anyone missing). On the day, or the first day they come in after it, their class page shows a Happy birthday card with flowers falling. Admin → Students → 🎂 Birthdays sends it to their phone or WhatsApp. New Admin → Income page: received and still due, private vs live, each month and each student. Firestore rules changed: publish them.';
+  var V = '5.27.1', DATE = '2026-12-26', NOTE = 'Homepage snowfall and a waving snowman until 29 December at 7 pm Sri Lanka time.';
   window.EICT_VERSION = V;
   var me = document.currentScript && document.currentScript.src;
   var day = new Date(DATE + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
