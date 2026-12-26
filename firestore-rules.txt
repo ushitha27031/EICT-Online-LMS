@@ -162,6 +162,51 @@ service cloud.firestore {
 
     // Weekly marks. A student reads their own; only you can write them,
     // so nobody can award themselves an A.
+    // 9 immutable slots. Only the taken flag is public.
+    function reloadRef() {
+      return /databases/$(database)/documents/winterReload26/$(request.auth.uid);
+    }
+    function newReload() {
+      return snowOpen() && request.auth != null && !exists(reloadRef());
+    }
+    function reloadWin(w) {
+      let draw = /databases/$(database)/documents/winterDraws26/$(w.id);
+      let code = /databases/$(database)/documents/winterReloadCodes26/$(w.code);
+      let slot = /databases/$(database)/documents/winterSlots26/$(w.slot);
+      let stamp = get(draw).data.at;
+      let t = stamp.toMillis();
+      let n = int(t / 100) % 9;
+      return w.keys().hasOnly(['id','slot','code','amount','at','status'])
+        && w.id.matches('^[a-f0-9]{32}$') && w.at == request.time && w.status == 'pending'
+        && t % 100 == 63 && request.time < stamp + duration.value(10, 'm')
+        && w.slot == string(n) && w.amount == (n < 6 ? 50 : (n < 8 ? 100 : 200))
+        && !('used' in get(draw).data) && getAfter(draw).data.used == true
+        && !exists(slot) && getAfter(slot).data.taken == true
+        && !exists(code) && getAfter(code).data.taken == true;
+    }
+    match /winterDraws26/{id} {
+      allow update: if newReload() && getAfter(reloadRef()).data.id == id
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used'])
+        && request.resource.data.used == true;
+    }
+    match /winterSlots26/{slot} {
+      allow get: if snowOpen() && slot.matches('^[0-8]$');
+      allow create: if newReload() && getAfter(reloadRef()).data.slot == slot
+        && request.resource.data == {'taken': true};
+    }
+    match /winterReloadCodes26/{code} {
+      allow create: if newReload() && getAfter(reloadRef()).data.code == code
+        && request.resource.data == {'taken': true};
+    }
+    match /winterReload26/{uid} {
+      allow get: if owner() || (request.auth != null && request.auth.uid == uid);
+      allow list: if owner();
+      allow create: if request.auth != null && request.auth.uid == uid
+        && snowPlayer(request.resource.data.code) && reloadWin(request.resource.data);
+      allow update: if owner() && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','sentAt'])
+        && request.resource.data.status == 'sent' && request.resource.data.sentAt == request.time;
+    }
     // EICT winter 2026. The server fixes the draw time. No client-provided prize.
     function snowOpen() {
       return request.time.toMillis() < 1798551000000;
