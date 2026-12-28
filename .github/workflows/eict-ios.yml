@@ -1,0 +1,21 @@
+name: EICT Teacher iOS
+on:
+  push:
+    branches: [native-iphone-teacher]
+    paths: ['ios/**']
+permissions:
+  contents: read
+jobs:
+  iphone:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash ios/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EICT-Teacher
+          path: build/EICT-Teacher.ipa
+          if-no-files-found: error
