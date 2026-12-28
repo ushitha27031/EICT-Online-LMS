@@ -11,7 +11,7 @@ xcrun actool build/Brand.xcassets --compile "$dir" --platform iphoneos --minimum
 /usr/libexec/PlistBuddy -c 'Merge build/icons.plist' "$dir/Info.plist"
 xcrun --sdk iphoneos swiftc -parse-as-library -swift-version 5 -O -whole-module-optimization -target arm64-apple-ios16.0 -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" ios/*.swift -o "$dir/EICTTeacher"
 plutil -lint "$dir/Info.plist"
-xcrun lipo -verify_arch arm64 "$dir/EICTTeacher"
+xcrun lipo "$dir/EICTTeacher" -verify_arch arm64
 codesign --force --sign - "$dir"
 codesign --verify --strict "$dir"
 cd build
