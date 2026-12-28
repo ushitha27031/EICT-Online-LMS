@@ -48,9 +48,14 @@ enum Vault {
     }
 }
 @MainActor final class Store:ObservableObject {
-    @Published var ready=false, busy=false, restoring=true
-    @Published var people=[Student](), present=[String:String]()
-    @Published var error="", roomError="", activity=[String]()
+    @Published var ready=false
+    @Published var busy=false
+    @Published var restoring=true
+    @Published var people=[Student]()
+    @Published var present=[String:String]()
+    @Published var error=""
+    @Published var roomError=""
+    @Published var activity=[String]()
     @Published var lastSync:Date?
     private var known:Set<String>?, lastRoom:Set<String>?
     private var uid="", token="", expiry=Date.distantPast
@@ -66,7 +71,10 @@ enum Vault {
         var req=URLRequest(url:target,timeoutInterval:20)
         req.httpMethod=method
         if auth {req.setValue("Bearer "+token,forHTTPHeaderField:"Authorization")}
-        if let body {
+        if let body, url.hasPrefix("https://securetoken.googleapis.com/"), let refresh=body["refresh_token"] as? String {
+            req.httpBody=Data(("grant_type=refresh_token&refresh_token="+(refresh.addingPercentEncoding(withAllowedCharacters:.alphanumerics) ?? "")).utf8)
+            req.setValue("application/x-www-form-urlencoded",forHTTPHeaderField:"Content-Type")
+        } else if let body {
             req.httpBody=try JSONSerialization.data(withJSONObject:body)
             req.setValue("application/json",forHTTPHeaderField:"Content-Type")
         }

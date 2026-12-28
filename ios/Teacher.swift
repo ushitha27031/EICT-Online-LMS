@@ -117,7 +117,8 @@ struct StudentCell:View{
 }
 struct Roster:View{
     @EnvironmentObject var store:Store
-    @State private var search="", batch=""
+    @State private var search=""
+    @State private var batch=""
     var filtered:[Student]{store.people.filter{(batch.isEmpty || $0.batch==batch) && (search.isEmpty || ($0.name+" "+$0.code).localizedCaseInsensitiveContains(search))}}
     var body:some View{
         NavigationStack{
@@ -156,8 +157,13 @@ struct Marks:View{
 }
 struct Compose:View{
     @EnvironmentObject var store:Store
-    @State private var batch=batches[0],group="all",title="",message="",status=""
-    @State private var confirm=false,busy=false
+    @State private var batch=batches[0]
+    @State private var group="all"
+    @State private var title=""
+    @State private var message=""
+    @State private var status=""
+    @State private var confirm=false
+    @State private var busy=false
     var body:some View{
         NavigationStack{
             Form{
@@ -183,7 +189,10 @@ struct Compose:View{
     }
 }
 struct Reminders:View{
-    @State private var batch=batches[0],day=4,time=Date(),status=""
+    @State private var batch=batches[0]
+    @State private var day=4
+    @State private var time=Date()
+    @State private var status=""
     @State private var list=[UNNotificationRequest]()
     let center=UNUserNotificationCenter.current()
     func reload()async{list=await center.pendingNotificationRequests()}
