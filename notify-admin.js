@@ -333,7 +333,9 @@
       if (!selfOnly && !confirm(`Send "${title}" to ${who}${at ? ' at ' + fmt(at) : ' now'}?`)) return;
       const btn = selfOnly ? $('#ntSelf') : $('#ntSend'); btn.disabled = true;
       try {
-        if(!selfOnly)await direct('notice',{to:[...to,...ids.map(u=>'u:'+u)],title,message:msg,at});
+        let pushWarning='';
+        if(!selfOnly)try{ await direct('notice',{to:[...to,...ids.map(u=>'u:'+u)],title,message:msg,at}); }
+        catch{ pushWarning=' EICT app delivery failed. Check teacher email verification and connection.'; }
         const tgs = selfOnly ? [{ topic: await topic('_sir'), batch: (to[0] || 'AL-27').split('.')[0] }] : await targets(to);
         const noPhone = [];
         if (!selfOnly) for (const u of ids) { const x = STUDS.find(y => y.uid === u); if (!x) continue;
@@ -351,6 +353,7 @@
         if (bad.length) say('#ntSendMsg', 'Some did not go: ' + esc(bad[0].why), true);
         else { say('#ntSendMsg', (at ? 'Booked for ' + fmt(at) : 'Sent') + ' ✓ to ' + esc(who) + '.' + (noPhone.length ? ' <span style="font-weight:400">(' + esc(noPhone.join(', ')) + ': no legacy ntfy topic, EICT push is separate)</span>' : ''));
           $('#ntTitle').value = ''; $('#ntMsg').value = ''; $('#ntAt').value = ''; }
+        if(pushWarning)$('#ntSendMsg').append(document.createTextNode(pushWarning));
       } catch (e) { say('#ntSendMsg', 'Could not send: ' + esc(e.code || e.message), true); }
       finally { btn.disabled = false; }
     }
@@ -363,9 +366,10 @@
       const before = [+$('#nrB1').value || 0, +$('#nrB2').value || 0].filter(x => x > 0 && x <= 1440);
       const v = { marks: { on: $('#nmOn').checked, show: $('#nmShow').checked }, remind: { on: $('#nrOn').checked, before, classes } };
       try { await F.setDoc(F.doc(FB.db, 'site', 'notify'), { ...v, updated: F.serverTimestamp() }); CFG = v;
-        await direct('schedule',v.remind);
+        let sync=' App schedule synced.';
+        try{await direct('schedule',v.remind)}catch{sync=' App sync failed. Verify your teacher email, then save again.'}
         const d = await schedule(true);
-        say('#nrMsg', 'Saved.' + (v.remind.on ? (d.length ? ' Booked: ' + d.map(x => esc(aud(x.batch + '.' + x.to)) + ' ' + esc(fmt(x.at))).join(', ') : ' No new reminders in the next 2½ days (already booked, or no class).') : ''));
+        say('#nrMsg', 'Saved.' + sync + (v.remind.on ? (d.length ? ' Booked: ' + d.map(x => esc(aud(x.batch + '.' + x.to)) + ' ' + esc(fmt(x.at))).join(', ') : ' No new reminders in the next 2½ days (already booked, or no class).') : ''));
       } catch (e) { say('#nrMsg', 'Could not save: ' + esc(e.code || e.message), true); }
     };
   }
