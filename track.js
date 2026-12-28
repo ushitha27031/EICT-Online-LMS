@@ -68,3 +68,16 @@
     return r?'other':'direct';
   }
 })();
+
+
+// Direct access to the student app from the home page and each class.
+(()=>{
+ const target=document.querySelector('#outBtn')||document.querySelector('#cta2');
+ if(!target)return;
+ const link=document.createElement('a');
+ link.href='/app/';
+ link.className=target.className;
+ link.textContent='Student app';
+ link.style.textDecoration='none';
+ if(target.id==='outBtn')target.before(link);else target.after(link);
+})();
