@@ -81,3 +81,4 @@
  link.style.textDecoration='none';
  if(target.id==='outBtn')target.before(link);else target.after(link);
 })();
+import('/app/updates.js').catch(()=>{});

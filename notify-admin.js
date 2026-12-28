@@ -115,11 +115,21 @@
   }
   async function log(id, rec) { try { const r = id ? F.doc(FB.db, 'alertLog', id) : F.doc(F.collection(FB.db, 'alertLog')); await F.setDoc(r, { ...rec, sentAt: F.serverTimestamp() }); } catch (e) {} }
 
+  async function direct(action,fields){
+    const push=await import('/app/push.js');
+    if(!push.api)return;
+    await push.send(FB.auth.currentUser,action,fields);
+  }
+  async function directMark(code,week){
+    const matches=await F.getDocs(F.query(F.collection(FB.db,'students'),F.where('code','==',code)));
+    if(matches.docs.length===1)await direct('mark',{uid:matches.docs[0].id,week:+week});
+  }
   /* ---------- marks ---------- */
   async function mark(code, week, val, title) {
     try {
       if (!(await ready())) return { ok: false, why: 'not signed in' };
       const c = await cfg(); if (!c.marks.on) return { ok: false, why: 'off' };
+      directMark(code,week).catch(()=>console.warn('App alert unavailable'));
       const q = await F.getDocs(F.query(F.collection(FB.db, 'alerts'), F.where('code', '==', code)));
       if (q.empty) return { ok: false, why: 'no topic' };
       const a = q.docs[0].data(), wk = 'Week ' + String(+week + 1).padStart(2, '0') + (title ? ' — ' + title : '');
@@ -228,7 +238,8 @@
         <button class="del k-x" type="button">Remove</button></div>`;
     box.innerHTML = `
     <div class="card"><h2>🔔 Notifications to students</h2>
-      <p class="hint">Students tap <b>🔔 Alerts</b> on their class page or study plan, install the free <b>ntfy</b> app and add two topics:
+      <p class="hint">Open <a href="/teacher/">EICT Teacher</a> to enable your alerts. Students can enable notifications directly in <a href="/app/">EICT Online</a>. No extra app is required. Save the reminder settings here to sync the weekly schedule.</p>
+      <p class="hint">For legacy ntfy users only, the two topics are
         their own <b>My marks</b> topic and the <b>Class news</b> topic of their group (medium + Live / Private). Everything here goes to those phones.</p>
       <div class="item" style="padding:10px 14px"><b>Your own preview topic</b> — add <code>${esc(TOPICS._sir || '…')}</code> in the ntfy app on your phone.
         <b>Preview on my phone first</b> sends there only; no student sees it.</div>
@@ -277,7 +288,7 @@
         <input id="nrB2" type="number" min="0" max="1440" value="${(c.remind.before || [])[1] ?? 10}" style="width:90px"> minutes <span class="hint">(0 = not used)</span></div></div>
       <div id="nrList">${(c.remind.classes || []).map(clsRow).join('')}</div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px"><button class="b b2" id="nrAdd" type="button">+ Add a class day</button><button class="b b1" id="nmSave" type="button">Save notification settings</button></div>
-      <p class="hint">Sri Lanka time. ntfy holds a message for at most 3 days, so reminders are booked about 2½ days ahead each time Admin is open —
+      <p class="hint">EICT app reminders use Sri Lanka time and run automatically after sync. For legacy devices, ntfy holds a message for at most 3 days, so reminders are booked about 2½ days ahead each time Admin is open —
         open Admin at least every two days. A reminder already booked cannot be called back: if a class is cancelled, send <b>❌ Class cancelled</b>.</p>
       <div id="nrMsg" style="font-size:14px"></div>
     </div>
@@ -322,6 +333,7 @@
       if (!selfOnly && !confirm(`Send "${title}" to ${who}${at ? ' at ' + fmt(at) : ' now'}?`)) return;
       const btn = selfOnly ? $('#ntSelf') : $('#ntSend'); btn.disabled = true;
       try {
+        if(!selfOnly)await direct('notice',{to:[...to,...ids.map(u=>'u:'+u)],title,message:msg,at});
         const tgs = selfOnly ? [{ topic: await topic('_sir'), batch: (to[0] || 'AL-27').split('.')[0] }] : await targets(to);
         const noPhone = [];
         if (!selfOnly) for (const u of ids) { const x = STUDS.find(y => y.uid === u); if (!x) continue;
@@ -337,7 +349,7 @@
         if (!bad.length && ($('#ntBoard').checked || ids.length)) await F.addDoc(F.collection(FB.db, 'notices'), { title, msg, link: link || '', to: $('#ntBoard').checked ? all : ids.map(u => 'u:' + u), batches: $('#ntBoard').checked ? to.filter(k => k.endsWith('.all')).map(k => k.split('.')[0]) : [], at: at ? new Date(at) : F.serverTimestamp(), by: 'sir' });
         await log(null, { kind: 'notice', title, to: all, batches: [...new Set(to.map(k => k.split('.')[0]))], at: at || null, ok: !bad.length, why: bad.length ? bad[0].why : '' });
         if (bad.length) say('#ntSendMsg', 'Some did not go: ' + esc(bad[0].why), true);
-        else { say('#ntSendMsg', (at ? 'Booked for ' + fmt(at) : 'Sent') + ' ✓ to ' + esc(who) + '.' + (noPhone.length ? ' <span style="font-weight:400">(' + esc(noPhone.join(', ')) + ': site only — no phone notifications turned on yet)</span>' : ''));
+        else { say('#ntSendMsg', (at ? 'Booked for ' + fmt(at) : 'Sent') + ' ✓ to ' + esc(who) + '.' + (noPhone.length ? ' <span style="font-weight:400">(' + esc(noPhone.join(', ')) + ': no legacy ntfy topic, EICT push is separate)</span>' : ''));
           $('#ntTitle').value = ''; $('#ntMsg').value = ''; $('#ntAt').value = ''; }
       } catch (e) { say('#ntSendMsg', 'Could not send: ' + esc(e.code || e.message), true); }
       finally { btn.disabled = false; }
@@ -351,13 +363,17 @@
       const before = [+$('#nrB1').value || 0, +$('#nrB2').value || 0].filter(x => x > 0 && x <= 1440);
       const v = { marks: { on: $('#nmOn').checked, show: $('#nmShow').checked }, remind: { on: $('#nrOn').checked, before, classes } };
       try { await F.setDoc(F.doc(FB.db, 'site', 'notify'), { ...v, updated: F.serverTimestamp() }); CFG = v;
+        await direct('schedule',v.remind);
         const d = await schedule(true);
         say('#nrMsg', 'Saved.' + (v.remind.on ? (d.length ? ' Booked: ' + d.map(x => esc(aud(x.batch + '.' + x.to)) + ' ' + esc(fmt(x.at))).join(', ') : ' No new reminders in the next 2½ days (already booked, or no class).') : ''));
       } catch (e) { say('#nrMsg', 'Could not save: ' + esc(e.code || e.message), true); }
     };
   }
 
+  window.FB_READY.then(f=>{if(f?.auth)import('/app/push.js').then(m=>m.watchAccount(f.auth))});
   window.EICT_NOTIFY = { mark, undo, birthday, schedule, render, publish };
   /* book the coming reminders once sir is signed in */
   (async () => { const fb = await window.FB_READY; if (fb && fb.auth) fb.auth.onAuthStateChanged(u => { if (u) setTimeout(() => schedule().catch(() => {}), 4000); }); })();
 })();
+
+import('/app/updates.js').catch(()=>{});

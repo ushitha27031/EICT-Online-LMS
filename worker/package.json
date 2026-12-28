@@ -1,0 +1,1 @@
+{"name":"eict-alerts","private":true,"type":"module","scripts":{"test":"node --test test.js","deploy":"wrangler deploy"},"dependencies":{"@block65/webcrypto-web-push":"2.0.0","jose":"6.3.1"}}

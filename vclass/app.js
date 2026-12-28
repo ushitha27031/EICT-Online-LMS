@@ -245,6 +245,7 @@ async function enterRoom() {
   try {
     if (LAYOUT === 'room') await loadRoom();
     await present(true);
+    if(!IS_T&&U)import('/app/push.js').then(m=>m.send(U,'join')).catch(()=>{});
   } catch (e) {
     console.error(e);
     toast('Could not join the classroom. Check your internet.', 'bad');
@@ -912,3 +913,5 @@ if (window.VC_EMU) window.__campus = () => campus;
 if (window.VC_EMU) window.__vc = { room: () => room, seat: () => mySeat, players: () => PLAYERS, layout: () => LAYOUT, choose: chooseSeat };
 
 boot();
+
+import('/app/updates.js').catch(()=>{});

@@ -106,7 +106,9 @@
     ov.innerHTML = `<div class="eal" role="dialog" aria-modal="true" aria-label="Notifications">
       <button class="x" type="button" data-x aria-label="Close">×</button>
       <h3>🔔 Notifications on your phone</h3>
-      <p class="m">Get a message when sir marks your paper, before every class, and when sir has news. Free, with the <b>ntfy</b> app.</p>
+      <p class="m">Open EICT Student and enable notifications for marks, reminders and notices.</p>
+      <a class="b p" href="/app/">Manage EICT notifications</a>
+      <details><summary>Legacy ntfy settings (optional)</summary>
       <div class="st"><b><span class="n">1</span>Install ntfy (free)</b>
         <div class="row"><a class="b" href="${PLAY}" target="_blank" rel="noopener">▶ Android — Google Play</a>
         <a class="b" href="${APPSTORE}" target="_blank" rel="noopener"> iPhone — App Store</a></div></div>
@@ -120,7 +122,7 @@
       </div>
       <div class="st"><b><span class="n">3</span>Check it works</b>
         <div class="row"><button class="b" type="button" data-test ${ST.mine ? '' : 'disabled'}>Send me a test</button><span class="eal-msg m"></span></div></div>
-      <div class="st"><b>📌 Latest from sir</b>
+      </details><div class="st"><b>📌 Latest from sir</b>
         ${ST.notices.length ? ST.notices.map(x => `<div class="nt"><b>${esc(x.title)}</b><span>${esc(x.msg)}</span>
             ${x.link ? `<div><a href="${esc(x.link)}" style="color:#93c5fd">Open</a></div>` : ''}<small>${when(x.at)}</small></div>`).join('')
           : '<small>No notices yet.</small>'}</div>
@@ -167,3 +169,5 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
+
+import('/app/updates.js').catch(()=>{});

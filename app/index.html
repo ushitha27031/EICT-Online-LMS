@@ -20,17 +20,18 @@ button:disabled{opacity:.6}#setup{background:#14192d;color:white}#setup p{color:
 [hidden]{display:none!important}#status{font-size:14px;margin-top:8px}#offline{color:#ab2336}
 </style>
 <script src="../firebase-config.js" defer></script><script src="client.js" defer></script></head>
-<body><main>
+<body data-role="student"><main>
 <header><img src="icon-192.png" alt="" width="50" height="50">EICT Online <a href="../EICT.html">Website ↗</a></header>
 <h1>Choose your class</h1>
 <p id="offline" hidden>You're offline. Reconnect to open your class.</p>
 <nav aria-label="Classes">
 <a href="../Class.html"><b>27</b><span>2027 A/L ICT<small>English medium</small></span></a>
 <a href="../2027Sinhala.html" lang="si"><b>27</b><span>2027 A/L ICT<small>සිංහල මාධ්‍යය</small></span></a>
-<a href="../Class2.html"><b>28</b><span>2028 A/L ICT<small>English medium</small></span></a>
+<a href="../Class2.html"><b>28</b><span>2028 A/L ICT<small>Class portal</small></span></a>
 </nav>
 <section id="setup"><h2>Keep EICT on your home screen</h2><p id="instructions">Open your browser menu and choose Install app or Add to Home screen.</p><button hidden id="install">Install EICT</button></section>
-<section><h2>Announcements</h2><p>Get an alert when your teacher updates the public announcement on EICT.</p>
-<button id="alerts" hidden>Turn on notifications</button>
+<section id="messages"><h2>My notifications</h2><p>Weekly marks, class reminders and special notices for your class.</p>
+<button id="alerts" data-enable hidden>Enable notifications</button>
+<button data-test hidden>Send a test</button>
 <div id="status" role="status">Checking availability…</div>
 </section></main></body></html>

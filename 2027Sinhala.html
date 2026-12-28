@@ -938,6 +938,12 @@ const DEMO = { name:'Demo Student', whatsapp:'0771234567', school:'—', track:n
     }, err=>console.warn('course sync off:', err.message));
   }catch(_){}
 
+  import('/app/push.js').then(m=>m.watchAccount(FB.auth)).catch(()=>{});
+  document.addEventListener('click',e=>{
+    const a=e.target.closest('a[href]');
+    if(a&&me&&COURSE.live?.zoom&&a.href===COURSE.live.zoom)
+      import('/app/push.js').then(m=>m.send(me,'zoom')).catch(()=>{});
+  });
   FB.onAuthStateChanged(FB.auth, async u=>{
     if(!u){ me=null; profile=null; $('#gate').classList.remove('hide'); $('#app').classList.add('hide'); return; }
     me=u;
@@ -1094,6 +1100,7 @@ $('#doSignUp').onclick=async()=>{
       shipments:[], at:FB.serverTimestamp()});
 
     const school = $('#su-pc').checked ? 'Private candidate' : (v('s')||'—');
+    import('/app/push.js').then(m=>m.send(c.user,'register')).catch(()=>{});
     notifyTeacher('New student registered',
       `${v('n')} joined 2027 A/L Sinhala medium.\n`
       +`Class: ${({live:'Live group class',rec:'Recorded lessons',solo:'One to one'})[track]}\n`
@@ -1234,17 +1241,14 @@ async function notifyTeacher(subject,body,whoOverride){
     }catch(e){ console.warn('email alert failed',e); }
   }
   if(n.ntfyTopic){
-    /* Plain GET on purpose. Custom headers make the browser ask permission
-       first, and that check fails from a page like this. */
+    // The activity topic is shared. Keep contact details inside the dashboard.
     try{
-      const q=new URLSearchParams({
-        title:('EICT · '+subject).replace(/[^\x20-\x7E]/g,''),
-        message:`${who}\n${body}`, priority:'high', tags:'bell' });
-      /* no-cors: the message is still delivered, we simply cannot read the reply.
-         Without this a blocked reply looks like a failure and stops the send. */
-      await fetch(`https://ntfy.sh/${encodeURIComponent(n.ntfyTopic)}/publish?${q}`,{mode:'no-cors'});
-      sent=true;
-    }catch(e){ why=e.message||'blocked'; console.warn('alert not delivered',e); }
+      const res=await fetch('https://ntfy.sh/',{method:'POST',keepalive:true,
+        body:JSON.stringify({topic:n.ntfyTopic,title:'EICT · '+subject,
+          message:BATCH()+' · Open the teacher dashboard for details.',
+          priority:4,tags:['bell'],click:location.origin+'/Admin.html'+(subject==='New student registered'?'#students':'')})});
+      if(res.ok) sent=true; else why='ntfy '+res.status;
+    }catch(e){ why=e.message||'blocked'; }
   }
   if(n.telegramToken&&n.telegramChatId){
     try{ await fetch(`https://api.telegram.org/bot${n.telegramToken}/sendMessage`,{method:'POST',
