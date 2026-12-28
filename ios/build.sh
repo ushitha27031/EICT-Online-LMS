@@ -9,7 +9,7 @@ sips -s format png build/brand.jpg --out build/Brand.xcassets/AppIcon.appiconset
 echo '{"images":[{"filename":"Icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > build/Brand.xcassets/AppIcon.appiconset/Contents.json
 xcrun actool build/Brand.xcassets --compile "$dir" --platform iphoneos --minimum-deployment-target 16.0 --target-device iphone --app-icon AppIcon --output-partial-info-plist build/icons.plist
 /usr/libexec/PlistBuddy -c 'Merge build/icons.plist' "$dir/Info.plist"
-xcrun --sdk iphoneos swiftc -parse-as-library -swift-version 5 -O -target arm64-apple-ios16.0 -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" ios/*.swift -o "$dir/EICTTeacher"
+xcrun --sdk iphoneos swiftc -parse-as-library -swift-version 5 -O -whole-module-optimization -target arm64-apple-ios16.0 -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" ios/*.swift -o "$dir/EICTTeacher"
 plutil -lint "$dir/Info.plist"
 xcrun lipo -verify_arch arm64 "$dir/EICTTeacher"
 codesign --force --sign - "$dir"
