@@ -1,3 +1,4 @@
+import {configure} from './runtime.js';
 import {createRemoteJWKSet,jwtVerify} from 'jose';
 import {buildPushPayload} from '@block65/webcrypto-web-push';
 const project='eict-60955',origin='https://eictonline.com';
@@ -19,6 +20,9 @@ async function identity(token,env){
  try{
   const {payload}=await jwtVerify(token,jwks,{issuer:'https://securetoken.google.com/'+project,audience:project,algorithms:['RS256'],requiredClaims:['sub','exp','iat']});
   uid=payload.sub;
+  if(!env.TEACHER_UID&&payload.email_verified===true&&payload.email?.toLowerCase()==='ushithasamudaya@gmail.com'){
+   env.TEACHER_UID=uid;
+  }
  }catch{throw 401}
  check(uid&&/^[a-zA-Z0-9_-]{1,128}$/.test(uid),401);
  if(uid===env.TEACHER_UID)return {uid,group:'teacher'};
@@ -95,12 +99,16 @@ export async function drain(env,now=Date.now()){
    statement(env,'UPDATE jobs SET due=until_at WHERE id=?',j.id)
   ]);
  }
- const rows=(await statement(env,`SELECT d.id,d.endpoint,v.sub,j.payload,j.until_at FROM deliveries d JOIN jobs j ON j.id=d.id JOIN devices v ON v.endpoint=d.endpoint AND v.uid=d.owner WHERE d.done<=? AND j.until_at>? ORDER BY j.until_at LIMIT 8`,now,now).all()).results;
+ const rows=(await statement(env,`SELECT d.id,d.endpoint,v.grp,v.sub,j.payload,j.until_at FROM deliveries d JOIN jobs j ON j.id=d.id JOIN devices v ON v.endpoint=d.endpoint AND v.uid=d.owner WHERE d.done<=? AND j.until_at>? ORDER BY j.until_at LIMIT 8`,now,now).all()).results;
  await Promise.all(rows.map(async r=>{
   const lock=await run(env,'UPDATE deliveries SET done=? WHERE id=? AND endpoint=? AND done<=?',now+120000,r.id,r.endpoint,now);
   if(!lock.meta.changes)return;
   try{
-   const msg={data:r.payload,options:{ttl:Math.max(1,Math.floor((r.until_at-now)/1000))}};
+   const payload=JSON.parse(r.payload);
+   if(payload.url==='/app/'){
+    payload.url=({'AL-27':'/Class.html','AL-27-SI':'/2027Sinhala.html','AL-28':'/Class2.html'})[r.grp.split('.')[0]]||payload.url;
+   }
+   const msg={data:JSON.stringify(payload),options:{ttl:Math.max(1,Math.floor((r.until_at-now)/1000))}};
    const opts=await buildPushPayload(msg,JSON.parse(r.sub),{subject:origin,publicKey:env.PUBLIC_KEY,privateKey:env.PRIVATE_KEY});
    const result=await fetch(r.endpoint,{...opts,redirect:'error'});
    if([404,410].includes(result.status))await run(env,'DELETE FROM devices WHERE endpoint=?',r.endpoint);
@@ -112,6 +120,7 @@ export default {
  async fetch(request,env,ctx){
   const headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'Authorization,Content-Type','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Cache-Control':'no-store'};
   if(request.method==='OPTIONS')return new Response(null,{headers});
+  env=await configure(env);
   if(request.method==='GET')return Response.json({key:env.PUBLIC_KEY},{headers});
   try{
    check(request.method==='POST'&&request.headers.get('Origin')===origin,403);
@@ -123,6 +132,7 @@ export default {
   }catch(e){return Response.json({ok:false},{headers,status:typeof e==='number'?e:500})}
  },
  async scheduled(event,env){
+  env=await configure(env);
   const now=event.scheduledTime;
   await reminders(env,now);await drain(env,now);
   if(new Date(now).getUTCMinutes()===0){

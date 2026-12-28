@@ -6,4 +6,4 @@ crons = ["* * * * *"]
 [[d1_databases]]
 binding = "DB"
 database_name = "eict-alerts"
-database_id = "REPLACE_D1_ID"
+database_id = "3956505d-33ff-4418-b07d-677830ca0dc2"

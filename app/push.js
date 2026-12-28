@@ -1,5 +1,5 @@
 // Public Worker URL only. The signing key never goes in this repository.
-export const api='';
+export const api='https://eict-alerts.ushithasamudaya.workers.dev/';
 export async function send(user,action,fields={}){
  if(!api||!user)throw Error('Sign in and connect the EICT notification service first.');
  const r=await fetch(api,{method:'POST',headers:{Authorization:'Bearer '+await user.getIdToken(),'Content-Type':'application/json'},body:JSON.stringify({action,...fields}),keepalive:true});
