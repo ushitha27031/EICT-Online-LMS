@@ -1,0 +1,70 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A little wish for you • EICT 2027</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 35%,#60369b,#20194f 51%,#080d29 91%) fixed;color:#fffaf1;font:17px/1.55 system-ui,sans-serif;min-height:100svh;display:grid;place-items:center;text-align:center;padding:22px 15px}main{width:min(100%,470px);position:relative;min-width:0}header,small{font:bold 12px/1.6 system-ui;letter-spacing:2px;color:#ffdf95}svg{width:220px;max-height:24svh;overflow:visible;animation:float 3s ease-in-out infinite;display:block;margin:8px auto}section{border:1px solid #ffffff36;border-radius:28px;padding:24px;background:linear-gradient(145deg,#342961eb,#0c1235ed);box-shadow:0 20px 60px #06072580;overflow-wrap:anywhere}h1{font: bold clamp(30px,7vw,41px)/1.12 Georgia;color:#ffe49e;margin:10px auto}p{margin:14px auto;color:#eeebff}button,input{width:100%;padding:14px;border-radius:16px;font:inherit;border:1px solid #ffffff50;margin:6px 0;background:#171337;color:white}button{cursor:pointer;background:linear-gradient(#ffecaa,#ffb548);color:#24173d;font-weight:750;transition:.2s}button:hover{transform:translateY(-2px)}button.alt{color:#faf7ff;background:#ffffff0c;font-size:15px}a{color:#ffe29e}aside{font-size:14px;color:#c6c4ed;margin-top:12px}strong{color:#88f6ff}#sky{position:fixed;inset:0;pointer-events:none;overflow:hidden}i{position:absolute;color:#ffe796;animation:blink 3s infinite alternate}#eyes{transform-origin:110px 65px;animation:peek 4s infinite}.row{display:flex;gap:8px}.row button{font-size:34px}.row button:disabled{background:#443965}.enter{animation:enter .45s both} @keyframes enter{from{opacity:0;transform:translateY(12px)}}@keyframes float{50%{transform:translateY(8px) rotate(3deg)}}@keyframes blink{to{opacity:.18}}@keyframes peek{48%,52%{transform:scaleY(1)}50%{transform:scaleY(.08)}}@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<div id="sky"></div><main><header>EICT ONLINE　✦　2027</header>
+<svg viewBox="0 0 220 160" role="img" aria-label="Byte and a little wishing star">
+<defs><linearGradient id="shell" x2=".4" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#a4b9ed"/></linearGradient><linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff8a8"/><stop offset="1" stop-color="#ff9411"/></linearGradient></defs>
+<g transform="rotate(-8 100 80)"><path fill="#ff762e" d="M79 94Q33 87 8 123L36 117L29 133Q48 111 80 112"/>
+<rect x="72" y="88" width="75" height="61" rx="30" fill="url(#shell)"/><path d="M72 94Q108 117 147 94" stroke="#ff9830" stroke-width="15" fill="none"/>
+<rect x="41" y="17" width="137" height="83" rx="41" fill="url(#shell)"/><rect x="54" y="31" width="111" height="60" rx="29" fill="#0b1434"/>
+<path id="eyes" d="M74 64q9-24 18 0M126 64q9-24 18 0" stroke="#65faff" stroke-linecap="round" stroke-width="8" fill="none" style="filter:drop-shadow(0 0 5px cyan)"/>
+<path d="M99 71q10 10 20 0" fill="none" stroke="#65faff" stroke-width="3"/>
+<g fill="url(#shell)"><ellipse cx="38" cy="75" rx="9" ry="16"/><ellipse cx="181" cy="75" rx="9" ry="16"/><ellipse cx="57" cy="116" rx="14" ry="19"/><ellipse cx="162" cy="113" rx="14" ry="19"/></g>
+<path d="M83 115h53v34H83Z" fill="url(#gold)"/><path d="M83 115l27 20 26-20" fill="#fff2aa" stroke="#ea9626"/></g>
+<g transform="translate(181 28) rotate(14)"><path fill="url(#gold)" d="M0-24L7-8 26-6 12 6 16 23 0 15-16 23-12 6-26-6-7-8Z"/><path stroke="#432339" stroke-linecap="round" stroke-width="4" d="M-6-2v4M6-2v4"/></g></svg>
+<section id="card" aria-live="polite"></section><aside>With love from Samudaya Sir ♡</aside></main>
+<script>
+const box=document.querySelector('#card'),sky=document.querySelector('#sky')
+let who='',run=0,choice=0,tip='',off
+for(let j=0;j<85;j++){let s=document.createElement('i');s.textContent='✦';s.style.cssText='top:'+Math.random()*100+'%;left:'+Math.random()*100+'%;font-size:'+(4+Math.random()*12)+'px;animation-delay:-'+Math.random()*3+'s';sky.append(s)}
+function burst(){if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
+for(let j=0;j<55;j++){let e=document.createElement('i');e.textContent='✦';e.style.cssText='position:fixed;top:45%;left:50%;pointer-events:none;color:'+['#56fcff','#ffc753','#ff85c9'][j%3];document.body.append(e);let a=j*2.4;e.animate([{transform:'scale(.2)'},{transform:'translate('+Math.cos(a)*48+'vw,'+Math.sin(a)*49+'vh) rotate(200deg)',opacity:0}],900+Math.random()*650).onfinish=()=>e.remove()}}
+function show(n,h,b,actions=[]){box.innerHTML='<small>0'+n+' / 05　✦　'+['DELIVERY','STAR HUNT','WISH SHOP','A LITTLE SECRET','MIDNIGHT MAIL'][n-1]+'</small><h1></h1>'+b;box.querySelector('h1').textContent=h;actions.forEach(([label,fn],j)=>{let el=document.createElement('button');el.textContent=label;el.onclick=fn;if(j)el.className='alt';box.append(el)});box.className='';void box.offsetWidth;box.className='enter';window.scrollTo(0,0)}
+function weekly(data){return Object.entries(data?.weeks||{}).filter(([k,x])=>/^\d+$/.test(k)&&['number','string'].includes(typeof x?.mark)&&String(x.mark).trim()!==''&&+x.mark>=0&&+x.mark<=100).sort(([a],[b])=>a-b).slice(-3).map(([,x])=>+x.mark)}
+function hunt(){let k=0;show(2,'Hi, '+who+'!',`<p>Oops. I left the envelope unlocked and three stars escaped. Tap them to help me out!</p><div class="row">${['🌟','⭐','🌠'].map((v,i)=>'<button aria-label="Star '+(i+1)+'">'+v+'</button>').join('')}</div><p id="total">0 / 3</p>`,[['Go to the wish shop →',story]]);box.querySelectorAll('.row button').forEach(b=>b.onclick=()=>{b.disabled=true;b.textContent='✓';document.querySelector('#total').textContent=++k+' / 3';if(k===3){burst();story()}})}
+function start(){
+run++;off?.();off=null;who=tip='';choice=0
+show(1,'Special delivery!',`<p>Sir gave me a golden letter for someone very special. I’m Byte, by the way. What’s your name?</p><input id="nick" aria-label="Your name" placeholder="Your first name ✨" autocomplete="off" maxlength="36"><aside id="hint">One name is enough ♡</aside>`,[['Find my letter ✦',begin]])
+box.querySelector('input').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)begin()}
+}
+function norm(s){return String(s||'').normalize('NFKC').trim().toLowerCase().replace(/\s+/gu,' ')}
+function matches(a,b){let n=norm(a),p=norm(b);return n.length>1&&(p===n||p.split(/[.\s-]+/u).includes(n))}
+function begin(){let el=box.querySelector('input');if(!el)return
+who=el.value.trim().replace(/\s+/gu,' ')
+if(!who){box.querySelector('#hint').textContent='Pop your name here so I can seal your letter.';el.focus();return}
+if(/^[a-z]/.test(who))who=who[0].toUpperCase()+who.slice(1)
+if(location.hostname==='eictonline.com')personalize(run,who).catch(()=>{})
+hunt()}
+function advice(s){
+let m=s.at(-1);if(m===undefined)return ''
+if(m<s[0])return 'Bring me one question that made you pause. We’ll solve the first part together, then you can teach me the rest.'
+if(m>=90)return 'Try explaining a tough ICT answer in a one-minute voice note. Can you make it so clear that a friend could teach it too?'
+if(m>=75)return 'Try one structured question against the clock. Check the marking scheme, then add one keyword that makes your answer clearer.'
+if(m>=50)return 'Pick a tricky topic and try five MCQs. For one of them, explain why each of the other choices is wrong.'
+return 'Draw one tiny mind map of a lesson you like. Close the book and see how many branches you can draw again tomorrow.'
+}
+async function personalize(id,name){
+let [L,A,F]=await Promise.all(['app','auth','firestore'].map(s=>import('https://www.gstatic.com/firebasejs/11.0.2/firebase-'+s+'.js')))
+let app=L.getApps()[0]||L.initializeApp(window.FIREBASE_CONFIG),auth=A.getAuth(app),db=F.getFirestore(app)
+await auth.authStateReady()
+let u=auth.currentUser
+if(!u||id!==run)return
+off=A.onAuthStateChanged(auth,v=>{if(run===id&&v?.uid!==u.uid)start()})
+let p=(await F.getDocFromServer(F.doc(db,'students',u.uid))).data()
+if(!p?.code||!matches(name,p.name)||run!==id||auth.currentUser?.uid!==u.uid)return
+let s=weekly((await F.getDocFromServer(F.doc(db,'marks',String(p.code)))).data())
+if(run===id&&auth.currentUser?.uid===u.uid)tip=advice(s)
+}
+const wishes=[
+['🦁  A little courage','Courage','May this be the year you put your hand up, even when you’re only half sure. Someone else in the room is probably wondering the very same thing.','Write one question in the margin of your notes this week. Ask me before you leave class.'],
+['🚀  A head start','Curiosity','May you follow a tiny “what if?” all the way to something you build yourself. I’d love to see the first version, even if it still has bugs.','Change one line in a program from class. Guess what will happen, then run it and see.'],
+['🌙  More calm','Calm','May you have more evenings when you can close your books, smile at one thing you learned and sleep knowing you did enough for today.','Give one small topic ten quiet minutes. Close the book, write three things you remember and call it a win.']]
+function story(){show(3,who+', pick a gift!',`<p>My pockets are full of wishes. Which one would you like to take into 2027?</p>`,wishes.map(([label],i)=>[label,()=>{choice=i;burst();plan()}]))}
+function plan(){let w=wishes[choice];show(4,w[1]+' for 2027',`<p>${w[2]}</p><strong>A little idea from Sir</strong><p>${tip||w[3]}</p>`,[['Open my golden letter ✉',letter],['Pick another gift',story]])}
+function letter(){show(5,'Happy New Year, '+who+'!',`<p>It is a privilege to be your teacher. My wish for you in 2027 is that you grow more confident in your ability to learn, especially when a topic feels difficult at first.</p><p>Take pride in each question you learn to answer on your own. When you need guidance, I’m here to help.</p><p>May the year ahead bring you good health, happiness and success in your studies.</p><p>With my best wishes,</p><strong>Samudaya Sir</strong>`,[['More fireworks, Byte! ✦',burst],['See my gift again',plan],['Start again',start]]);burst()}
+window.addEventListener('pagehide',start)
+start()
+if(location.hostname==='eictonline.com'){let script=document.createElement('script');script.src='/firebase-config.js';document.head.append(script)}
+</script></html>
